@@ -1,7 +1,7 @@
 zabbix_export:
   version: '7.4'
   template_groups:
-    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+    - uuid: 9e3e55f0f47c41e3a8b0e0e0b1d1c001
       name: Templates/Applications
   host_groups:
     - uuid: 1b837a3c078647049a0c00c61b4d57b5
@@ -15,7 +15,7 @@ zabbix_export:
       description: 'This template is designed for monitoring XCP-ng hosts through the Xen Orchestra REST API.'
       vendor:
         name: E-MSN
-        version: 7.4-2
+        version: 7.4-3
       groups:
         - name: Templates/Applications
       items:
@@ -1288,7 +1288,7 @@ zabbix_export:
                   return v === true || v === 1 || String(v).toLowerCase() === 'true' ? 1 : 0;
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1h
+                - 5m
           master_item:
             key: xoa.host.raw
           tags:
@@ -2358,8 +2358,8 @@ zabbix_export:
           triggers:
             - uuid: b4f671bc3ab8442c87147db31e815ffe
               expression: 'last(/XCP-ng Host via Xen Orchestra/xoa.hosts.missingpatches.count)>{$XOA.HOST.MISSING.PATCHES.MAX}'
-              name: 'There are {ITEM.LASTVALUE} patches pending'
-              opdata: 'Pending patches: {ITEM.LASTVALUE}'
+              name: 'There are {ITEM.VALUE1} patches pending'
+              opdata: 'Pending patches: {ITEM.VALUE1}'
               priority: AVERAGE
               description: 'This trigger is activated when one or more patches are pending on the XCP-ng host. Review the available patches and apply them according to your maintenance policy.'
               dependencies:
@@ -6070,7 +6070,7 @@ zabbix_export:
       description: 'This template is designed for monitoring XCP-ng virtual machines through the Xen Orchestra REST API.'
       vendor:
         name: E-MSN
-        version: 7.4-2
+        version: 7.4-3
       groups:
         - name: Templates/Applications
       items:
@@ -16981,7 +16981,7 @@ zabbix_export:
       priority: AVERAGE
       description: |
         This trigger is activated when the XCP-ng virtual machine is not in Running state.
-        veeamworker VMs are excluded from this trigger..
+        To suppress this alert for an intentionally stopped VM, set the {$XOA.VM.EXPECTED.RUNNING} macro to 0 at the VM host level.
       dependencies:
         - name: 'XO API collection is unavailable'
           expression: 'max(/XCP-ng VM via Xen Orchestra/xoa.api.ok,3m)=0 and count(/XCP-ng VM via Xen Orchestra/xoa.api.ok,3m)>=3'
