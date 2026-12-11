@@ -13,7 +13,7 @@ zabbix_export:
         Based on LENOVO-XCC-MIB
       vendor:
         name: E-MSN
-        version: 7.4-10
+        version: 7.4-11
       groups:
         - name: 'Templates/Server hardware'
       items:
@@ -1071,9 +1071,8 @@ zabbix_export:
           type: SNMP_AGENT
           snmp_oid: 'discovery[{#HEALTH_SUMMARY_DESC},.1.3.6.1.4.1.19046.11.1.1.4.2.1.3,{#HEALTH_SUMMARY_SEVERITY},.1.3.6.1.4.1.19046.11.1.1.4.2.1.2]'
           key: system.health.summary.discovery
-          delay: 1h
-          lifetime: 30d
-          enabled_lifetime_type: DISABLE_NEVER
+          delay: 5m
+          lifetime_type: DELETE_IMMEDIATELY
           description: 'Discovering detailed health summary entries from LENOVO-XCC-MIB::systemHealthSummaryTable.'
           item_prototypes:
             - uuid: 54311683bafe4f72a7fcb9efa52ac849
