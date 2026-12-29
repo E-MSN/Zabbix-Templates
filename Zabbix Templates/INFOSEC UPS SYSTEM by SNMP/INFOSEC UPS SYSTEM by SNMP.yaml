@@ -1,0 +1,2041 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 45cb0846e7fe49f79c02ff0888969cf6
+      name: Templates/Power
+  templates:
+    - uuid: c4dcc9ba0590400e93162df66cd88db9
+      template: 'INFOSEC UPS SYSTEM by SNMP'
+      name: 'INFOSEC UPS SYSTEM by SNMP'
+      description: |
+        SNMP monitoring for INFOSEC UPS SYSTEM devices with a CS141 SNMP agent.
+        
+        MIBs used:
+        - SNMPv2-MIB
+        - UPS-MIB
+      vendor:
+        name: E-MSN
+        version: 7.4-2
+      groups:
+        - name: Templates/Power
+      items:
+        - uuid: b96550b00df747b2837663f6a23b7945
+          name: 'ICMP ping'
+          type: SIMPLE
+          key: icmpping
+          history: 1w
+          trends: '0'
+          description: 'ICMP reachability of the UPS management card.'
+          valuemap:
+            name: 'Service state'
+          tags:
+            - tag: component
+              value: network
+          triggers:
+            - uuid: 520c4470f4254bdaa5c7ad16a062b550
+              expression: 'max(/INFOSEC UPS SYSTEM by SNMP/icmpping,#3)=0'
+              name: 'ICMP Ping: Unavailable by ICMP ping'
+              priority: HIGH
+              description: 'The last three ICMP checks failed. Check connectivity to the management card.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 6ab7ebbf49194eb8a5fa8ac1695a5e17
+          name: 'ICMP loss'
+          type: SIMPLE
+          key: icmppingloss
+          history: 1w
+          value_type: FLOAT
+          units: '%'
+          description: 'Percentage of ICMP echo requests without a reply.'
+          tags:
+            - tag: component
+              value: network
+          triggers:
+            - uuid: 9639aacd48ec41e3b5c62f76d42a2524
+              expression: 'min(/INFOSEC UPS SYSTEM by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/INFOSEC UPS SYSTEM by SNMP/icmppingloss,5m)<100'
+              name: 'ICMP Ping: High ICMP ping loss'
+              opdata: 'Loss: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'ICMP packet loss exceeded the threshold over the last five minutes.'
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/INFOSEC UPS SYSTEM by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: f7b26d26c87c48a9a888e5d25f09f6bf
+          name: 'ICMP response time'
+          type: SIMPLE
+          key: icmppingsec
+          history: 1w
+          value_type: FLOAT
+          units: s
+          description: 'ICMP echo response time in seconds.'
+          tags:
+            - tag: component
+              value: network
+          triggers:
+            - uuid: 59793d3ece574a82b8bf90412bec7625
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/icmppingsec,5m)>{$ICMP_RESPONSE_TIME_WARN}'
+              name: 'ICMP Ping: High ICMP ping response time'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The five-minute average ICMP response time exceeded the threshold.'
+              dependencies:
+                - name: 'ICMP Ping: High ICMP ping loss'
+                  expression: 'min(/INFOSEC UPS SYSTEM by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/INFOSEC UPS SYSTEM by SNMP/icmppingloss,5m)<100'
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/INFOSEC UPS SYSTEM by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: d3dfd0d4a2c349638ee5259dda21d564
+          name: 'Uptime (network)'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.3.0]'
+          key: 'system.net.uptime[sysUpTime.0]'
+          history: 7d
+          trends: '0'
+          units: uptime
+          description: 'Time since the SNMP agent was initialized, in seconds. The 32-bit TimeTicks counter wraps after about 497 days.'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+        - uuid: 09fd0ed86dcd494a836da87cce51ddfd
+          name: 'UPS: Get inventory'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.33.1.1]'
+          key: ups.inventory.walk
+          delay: 1d
+          history: '0'
+          value_type: TEXT
+          description: 'Raw UPS-MIB identification data for the UPS and its management card.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: fe55471ff9ec47c79ac4f9cd413ecb37
+          name: 'UPS: Get metrics'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.33.1.2,1.3.6.1.2.1.33.1.3,1.3.6.1.2.1.33.1.4,1.3.6.1.2.1.33.1.6]'
+          key: ups.metrics.walk
+          history: '0'
+          value_type: TEXT
+          description: 'Raw UPS-MIB battery, input, output and alarm data. The alarm subtree includes the count even when the table is empty.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 93df7b0012864412bd36812a15c331bc
+          name: 'Active alarm details'
+          type: DEPENDENT
+          key: upsAlarmDetails
+          history: 7d
+          value_type: TEXT
+          description: 'Current upsAlarmDescr entries, decoded using the 24 well-known UPS-MIB alarm identifiers. Unknown identifiers remain visible. If only a count is available, the item reports that details are not exposed. The list is cleared when the count returns to zero.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var codes = [
+                      '', 'Battery fault', 'On battery', 'Low battery', 'Battery depleted',
+                      'Temperature out of range', 'Input out of range', 'Output out of range', 'Output overload',
+                      'On bypass', 'Bypass out of range', 'Output off as requested', 'UPS off as requested',
+                      'Charger failure', 'UPS output off', 'UPS system off', 'Fan failure',
+                      'Fuse failure', 'General fault', 'Diagnostic test failed', 'Communication lost',
+                      'Awaiting power', 'Shutdown pending', 'Shutdown imminent', 'Test in progress'
+                  ];
+                  var rows = value.split(/\r?\n/), count = null, alarms = [], seen = {};
+                  for (var i = 0; i < rows.length; i++) {
+                      var row = rows[i].replace(/^\s*iso\./i, '1.').replace(/^\s*\./, '');
+                      var n = row.match(/^1\.3\.6\.1\.2\.1\.33\.1\.6\.1\.0\s*=\s*(?:[A-Za-z0-9-]+:\s*)?(\d+)\s*$/);
+                      if (n) {
+                          count = Number(n[1]);
+                          continue;
+                      }
+                      var a = row.match(/^1\.3\.6\.1\.2\.1\.33\.1\.6\.2\.1\.2\.(\d+)\s*=\s*(?:OID:\s*)?(.+?)\s*$/i);
+                      if (!a || seen[a[1]]) continue;
+                      var oid = a[2].replace(/^\s*iso\./i, '1.').replace(/^\s*\./, '');
+                      if (/^(?:No Such|No more|End of MIB)/i.test(oid)) continue;
+                      var id = oid.match(/^1\.3\.6\.1\.2\.1\.33\.1\.6\.3\.(\d+)$/);
+                      var label = id && codes[Number(id[1])] ? codes[Number(id[1])] : oid;
+                      seen[a[1]] = true;
+                      alarms.push({index: Number(a[1]), text: label});
+                  }
+                  if (count === null) throw 'Missing upsAlarmsPresent in the UPS walk.';
+                  if (count === 0) return 'No active alarms';
+                  if (!alarms.length) return 'Alarm details not exposed by the agent';
+                  alarms.sort(function (a, b) { return a.index - b.index; });
+                  var result = [];
+                  for (var j = 0; j < alarms.length; j++) result.push(alarms[j].text);
+                  if (count > alarms.length) result.push((count - alarms.length) + ' additional alarm(s) without details');
+                  return result.join('; ');
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: alarms
+        - uuid: 6ac44ce38d854d249480a0478e9d90e8
+          name: 'Alarms present'
+          type: DEPENDENT
+          key: upsAlarmsPresent.0
+          history: 7d
+          trends: '0'
+          units: '!alarms'
+          description: 'Number of active UPS alarms reported by upsAlarmsPresent.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.6.1.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: alarms
+        - uuid: 71ee9aacf6694e83b2d0ede5b0d73d92
+          name: 'Battery temperature'
+          type: DEPENDENT
+          key: upsAmbientTemperature.0
+          history: 7d
+          units: °C
+          description: 'Battery temperature in degrees Celsius, from upsBatteryTemperature. The legacy item key is retained.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.7.0
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+            - tag: component
+              value: temperature
+          triggers:
+            - uuid: cff1c4cf7f274875af771ecb3787e991
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)>{$UPS.TEMP.CRIT.MAX}'
+              name: 'Battery temperature is critically high'
+              priority: HIGH
+              description: 'UPS battery temperature is above the critical threshold.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: 278e7ff5a4ad435a944e2363341b0893
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)<{$UPS.TEMP.CRIT.MIN}'
+              name: 'Battery temperature is critically low'
+              priority: HIGH
+              description: 'UPS battery temperature is below the critical threshold.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: c87c646e270b4d99ae82662741b748b8
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)>{$UPS.TEMP.WARN.MAX}'
+              name: 'Battery temperature is high'
+              priority: AVERAGE
+              description: 'UPS battery temperature is above the warning threshold.'
+              dependencies:
+                - name: 'Battery temperature is critically high'
+                  expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)>{$UPS.TEMP.CRIT.MAX}'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: 4b4b74f4d3634c74b4410ead4720aa9c
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)<{$UPS.TEMP.WARN.MIN}'
+              name: 'Battery temperature is low'
+              priority: AVERAGE
+              description: 'UPS battery temperature is below the warning threshold.'
+              dependencies:
+                - name: 'Battery temperature is critically low'
+                  expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsAmbientTemperature.0,5m)<{$UPS.TEMP.CRIT.MIN}'
+              tags:
+                - tag: scope
+                  value: performance
+        - uuid: 83c7d1ab74eb44be87a8d7804b0f273e
+          name: 'Battery Status'
+          type: DEPENDENT
+          key: upsBatteryStatus.0
+          history: 7d
+          trends: '0'
+          description: 'Battery condition reported by upsBatteryStatus: unknown, normal, low or depleted.'
+          valuemap:
+            name: 'INFOSEC - BatteryStatus'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.1.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: ce3db00952f847e68d128127114cc52f
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsBatteryStatus.0)<>2'
+              name: 'Battery status is not normal'
+              opdata: 'Status: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The UPS reports an unknown, low or depleted battery condition.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 5a45b6629fc7464dabc7ac94751d3714
+          name: 'Battery voltage'
+          type: DEPENDENT
+          key: upsBatteryVoltage.0
+          history: 7d
+          value_type: FLOAT
+          units: V
+          description: 'DC battery voltage in volts. The raw value is in tenths of a volt.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.5.0
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 6ef68381c062443cbf97bcab9bc741f0
+          name: 'Battery charge'
+          type: DEPENDENT
+          key: upsEstimatedChargeRemaining.0
+          history: 7d
+          value_type: FLOAT
+          units: '%'
+          description: 'Estimated remaining charge as a percentage of full battery capacity.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.4.0
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 9cd1f9b0054f4451aadb79910ddae561
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedChargeRemaining.0)<{$UPS.BATTERY.CHARGE.CRIT}'
+              name: 'Battery charge is critical'
+              opdata: 'Charge: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'Battery charge is below the critical threshold.'
+              tags:
+                - tag: scope
+                  value: capacity
+            - uuid: 1c102d366ca4479c8d62f15b7d94b3c4
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedChargeRemaining.0)<{$UPS.BATTERY.CHARGE.WARN}'
+              name: 'Battery charge is low'
+              opdata: 'Charge: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'Battery charge is below the warning threshold.'
+              dependencies:
+                - name: 'Battery charge is critical'
+                  expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedChargeRemaining.0)<{$UPS.BATTERY.CHARGE.CRIT}'
+              tags:
+                - tag: scope
+                  value: capacity
+        - uuid: 9d00eae07ea24e9f9925a7835025736e
+          name: 'Battery runtime remaining'
+          type: DEPENDENT
+          key: upsEstimatedMinutesRemaining.0
+          history: 7d
+          units: min
+          description: 'Estimated remaining runtime in minutes at the current load. Runtime alerts apply only on battery.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.3.0
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 4b10b3806aa8425793770c3a6481da4c
+          name: 'Agent software version'
+          type: DEPENDENT
+          key: upsIdentAgentSoftwareVersion.0
+          history: 30d
+          value_type: TEXT
+          description: 'Firmware version of the SNMP management card.'
+          inventory_link: OS
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.4.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: c1708e0b7e0e41cdb1c6bef6be865beb
+          name: 'Attached devices'
+          type: DEPENDENT
+          key: upsIdentAttachedDevices.0
+          history: 30d
+          value_type: TEXT
+          description: 'Devices connected to the UPS output, as reported by the agent.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.6.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: 49ec88d1bc9c4b9e8e870018ef14f93f
+          name: Manufacturer
+          type: DEPENDENT
+          key: upsIdentManufacturer.0
+          history: 30d
+          value_type: TEXT
+          description: 'UPS manufacturer reported by the management card.'
+          inventory_link: VENDOR
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.1.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: 67adb69d728f417dbd3f6a8a6e4cceef
+          name: Model
+          type: DEPENDENT
+          key: upsIdentModel.0
+          history: 30d
+          value_type: TEXT
+          description: 'UPS model reported by the management card.'
+          inventory_link: MODEL
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.2.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: bc39f97308b848b4b2bc56d9f619a9f1
+          name: 'Agent name'
+          type: DEPENDENT
+          key: upsIdentName.0
+          history: 30d
+          value_type: TEXT
+          description: 'Name reported by the SNMP management card.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.5.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: e0505206ce7d40db83511144a68f3aff
+          name: 'UPS software version'
+          type: DEPENDENT
+          key: upsIdentUPSSoftwareVersion.0
+          history: 30d
+          value_type: TEXT
+          description: 'Firmware version of the UPS, when reported by the agent.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.1.3.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 7d
+          master_item:
+            key: ups.inventory.walk
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: 721f3a0215f54c53bede411d58861471
+          name: 'Input line 1: Frequency'
+          type: DEPENDENT
+          key: upsInputFrequency.0
+          history: 7d
+          value_type: FLOAT
+          units: Hz
+          description: 'Frequency of input line 1 in hertz. The raw value is in tenths of a hertz.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.3.3.1.2.1
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: input
+            - tag: line
+              value: '1'
+        - uuid: ecf7bccfd00043898557ba59dafeb660
+          name: 'Input line bads'
+          type: DEPENDENT
+          key: upsInputLineBads.0
+          history: 7d
+          trends: '0'
+          units: '!events'
+          description: 'Cumulative count of transitions from all input lines in tolerance to at least one line out of tolerance. A counter reset is not an input fault.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.3.1.0
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: input
+          triggers:
+            - uuid: 3cbcf611defc4b4b990bc87dd2f9532d
+              expression: 'changecount(/INFOSEC UPS SYSTEM by SNMP/upsInputLineBads.0,5m,"inc")>0'
+              name: 'New UPS input line anomaly'
+              opdata: 'Cumulative count: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The input line bad counter increased in the last five minutes. This is a new out-of-tolerance transition, not necessarily a mains outage. A decrease alone is ignored.'
+              tags:
+                - tag: scope
+                  value: performance
+        - uuid: 281dfa3687fa4d359dc8e32563491556
+          name: 'Input number of lines'
+          type: DEPENDENT
+          key: upsInputNumLines.0
+          history: 7d
+          trends: '0'
+          description: 'Number of input lines reported by the UPS.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.3.2.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: input
+        - uuid: f89f635c8eb1425a9c08fda7efac88a1
+          name: 'Input line 1: Voltage'
+          type: DEPENDENT
+          key: upsInputVoltage.0
+          history: 7d
+          units: V
+          description: 'RMS voltage of input line 1 in volts.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.3.3.1.3.1
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: input
+            - tag: line
+              value: '1'
+        - uuid: c6e4bf3ed15e4c7298a74b8ef1304421
+          name: 'Output line 1: Apparent power'
+          type: CALCULATED
+          key: upsOutputApparentPower.0
+          history: 7d
+          value_type: FLOAT
+          units: VA
+          params: '(1+last(//upsOutputVoltage.0)*last(//upsOutputCurrent.0))*(nodata(//upsOutputVoltage.0,3m)+nodata(//upsOutputCurrent.0,3m)=0)-1'
+          description: 'Estimated apparent power on output line 1 in volt-amperes, calculated from RMS voltage and RMS current. Discard samples if a source measurement has been missing for three minutes.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - ''
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+            - tag: metric
+              value: calculated
+        - uuid: 64ca321084c34893b070f566a18811b9
+          name: 'Output line 1: Current'
+          type: DEPENDENT
+          key: upsOutputCurrent.0
+          history: 7d
+          value_type: FLOAT
+          units: A
+          description: 'RMS current on output line 1 in amperes. The raw value is in tenths of an ampere.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.4.1.3.1
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+        - uuid: 1a963d987bb7498e840bb829bcca48ce
+          name: 'Output frequency'
+          type: DEPENDENT
+          key: upsOutputFrequency.0
+          history: 7d
+          value_type: FLOAT
+          units: Hz
+          description: 'Output frequency in hertz, common to all output lines. The raw value is in tenths of a hertz.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.2.0
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+        - uuid: fdfc1b0af557425381eb38483e416d39
+          name: 'Output line 1: Load'
+          type: DEPENDENT
+          key: upsOutputLoad.0
+          history: 7d
+          value_type: FLOAT
+          units: '%'
+          description: 'Percentage of the rated load on output line 1, reported by upsOutputPercentLoad.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.4.1.5.1
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+          triggers:
+            - uuid: f816d65f08474bf3ac235164ae8a63aa
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad.0,5m)>={$UPS.LOAD.CRIT}'
+              name: 'Output load is critically high'
+              opdata: 'Current load: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The five-minute average output load on this line has reached the critical threshold.'
+              tags:
+                - tag: scope
+                  value: capacity
+            - uuid: fda5626d6348481d84a76e643dca8546
+              expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad.0,5m)>{$UPS.LOAD.MAX} and avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad.0,5m)<{$UPS.LOAD.CRIT}'
+              name: 'Output load is high'
+              opdata: 'Current load: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'The five-minute average output load on this line is above the warning threshold and below the critical threshold.'
+              dependencies:
+                - name: 'Output load is critically high'
+                  expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad.0,5m)>={$UPS.LOAD.CRIT}'
+              tags:
+                - tag: scope
+                  value: capacity
+        - uuid: 150c2553bb4d4434bab69d932d0eb06d
+          name: 'Output number of lines'
+          type: DEPENDENT
+          key: upsOutputNumLines.0
+          history: 7d
+          trends: '0'
+          description: 'Number of output lines reported by the UPS.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.3.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+        - uuid: d1bcdc0f453548fe9d0fbd4384da8392
+          name: 'Output line 1: Active power'
+          type: DEPENDENT
+          key: upsOutputPower.0
+          history: 7d
+          units: W
+          description: 'Active power delivered by output line 1 in watts.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.4.1.4.1
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+        - uuid: 9220067a3a094333bde7cdfc88a47795
+          name: 'Output line 1: Power factor'
+          type: CALCULATED
+          key: upsOutputPowerFactor.0
+          history: 7d
+          value_type: FLOAT
+          params: '(1+(last(//upsOutputPower.0)+(last(//upsOutputVoltage.0)*last(//upsOutputCurrent.0)=0))/(last(//upsOutputVoltage.0)*last(//upsOutputCurrent.0)-(last(//upsOutputVoltage.0)*last(//upsOutputCurrent.0)=0)))*(nodata(//upsOutputVoltage.0,3m)+nodata(//upsOutputCurrent.0,3m)+nodata(//upsOutputPower.0,3m)=0)-1'
+          description: 'Estimated active power divided by apparent power on output line 1. No sample is stored for zero apparent power, missing measurements or a ratio outside 0 to 1.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '1'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+            - tag: metric
+              value: calculated
+        - uuid: f35443e4528e4b05acb5e255d11bbd60
+          name: 'Output source'
+          type: DEPENDENT
+          key: upsOutputSource.0
+          history: 7d
+          trends: '0'
+          description: 'Source of output power reported by upsOutputSource. Battery operation may also occur during a test.'
+          valuemap:
+            name: 'INFOSEC - OutputSource'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.1.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 713d4ab48dc8459494881393e43c96f5
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=2'
+              name: 'UPS has no output power'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: DISASTER
+              description: 'The UPS reports that no source is supplying the output.'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: d801d41d5ac2417bb29350b22416cc7e
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=6'
+              name: 'UPS is boosting the input voltage'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The UPS reports voltage boost operation. Check the input voltage.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: 3fc9b0d9f3564f509024d26a9f715ddd
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=4'
+              name: 'UPS is operating on bypass'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'The load is supplied through the bypass path. Check whether bypass mode is expected.'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: 06ba94e0d3c04dfbaf6c63260678a631
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=7'
+              name: 'UPS is reducing the input voltage'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The UPS reports voltage reduction operation. Check the input voltage.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: a8b158295f454655ae080d8562eed86b
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=5'
+              name: 'UPS is running on battery'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The UPS is supplying the load from its battery. A transfer alone does not establish a mains outage.'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: 23813fd426c040929ef93ade279650f8
+              expression: '(last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=1 or last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)<1 or last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)>7)'
+              name: 'UPS output source is other or unknown'
+              opdata: 'Output source: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The UPS reports another or unrecognized output source. Check the UPS console.'
+              tags:
+                - tag: scope
+                  value: notice
+        - uuid: cae491083b014dbb9650f67170c44886
+          name: 'Output line 1: Voltage'
+          type: DEPENDENT
+          key: upsOutputVoltage.0
+          history: 7d
+          units: V
+          description: 'RMS voltage of output line 1 in volts.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.4.4.1.2.1
+                - '0'
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: output
+            - tag: line
+              value: '1'
+        - uuid: bd4c9b35308a499e8d9c68bc12820295
+          name: 'Seconds on battery'
+          type: DEPENDENT
+          key: upsSecondsOnBattery.0
+          history: 7d
+          trends: '0'
+          units: s
+          description: 'Elapsed time in seconds since the last transfer to battery. Zero when not on battery.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - 1.3.6.1.2.1.33.1.2.2.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: ups.metrics.walk
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 2d2e7e3c969743bebe90c7b464b5941a
+          name: 'SNMP agent availability'
+          type: INTERNAL
+          key: 'zabbix[host,snmp,available]'
+          history: 7d
+          trends: '0'
+          description: 'SNMP interface availability reported by Zabbix: 0 = unavailable, 1 = available, 2 = unknown.'
+          valuemap:
+            name: zabbix.host.available
+          tags:
+            - tag: component
+              value: health
+            - tag: component
+              value: network
+          triggers:
+            - uuid: 9ffc8229e2e845a1835a4a22d8313928
+              expression: 'max(/INFOSEC UPS SYSTEM by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              name: 'INFOSEC UPS SYSTEM: No SNMP data collection'
+              opdata: 'Current state: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'SNMP is not available for polling. Please check device connectivity and SNMP settings.'
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/INFOSEC UPS SYSTEM by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+      discovery_rules:
+        - uuid: d514680aee754b24a3bedddecec15891
+          name: 'Input lines discovery'
+          type: DEPENDENT
+          key: ups.input.discovery
+          filter:
+            conditions:
+              - macro: '{#SNMPINDEX}'
+                value: ^1$
+                operator: NOT_MATCHES_REGEX
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1h
+          description: 'Discover additional input lines by UPS-MIB table index. Index 1 is already monitored by the original items. A missing row is disabled after one hour and removed after 30 days.'
+          item_prototypes:
+            - uuid: 99e1f136f44040e59438c6711c245f1a
+              name: 'Input line {#SNMPINDEX}: Frequency'
+              type: DEPENDENT
+              key: 'upsInputFrequency[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: Hz
+              description: 'Frequency of input line {#SNMPINDEX} in hertz. The raw value is in tenths of a hertz.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.3.3.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: input
+                - tag: line
+                  value: '{#SNMPINDEX}'
+            - uuid: 8fc30b3ed3724f098a15fb6fe1016ac3
+              name: 'Input line {#SNMPINDEX}: Voltage'
+              type: DEPENDENT
+              key: 'upsInputVoltage[{#SNMPINDEX}]'
+              history: 7d
+              units: V
+              description: 'RMS voltage of input line {#SNMPINDEX} in volts.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.3.3.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: input
+                - tag: line
+                  value: '{#SNMPINDEX}'
+          trigger_prototypes:
+            - uuid: a368cf94475c4a29a4ed156609d082ac
+              expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}],#2)<{$UPS.INPUT.FREQ.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}],#2)>{$UPS.INPUT.FREQ.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}],#2)=2 and (last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}])<>0 or last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}])<>0)'
+              name: 'Input line {#SNMPINDEX} frequency is out of range'
+              opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.INPUT.FREQ.MIN} - {$UPS.INPUT.FREQ.MAX}'
+              priority: WARNING
+              description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured input frequency limits.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: 2ccc9ecf3f00471db51de1e6809b32dc
+              expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}],#2)<{$UPS.INPUT.VOLTAGE.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}],#2)>{$UPS.INPUT.VOLTAGE.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}],#2)=2 and (last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}])<>0 or last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}])<>0)'
+              name: 'Input line {#SNMPINDEX} voltage is out of range'
+              opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.INPUT.VOLTAGE.MIN} - {$UPS.INPUT.VOLTAGE.MAX}'
+              priority: WARNING
+              description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured input voltage limits.'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: cfc8a42a5a3e48ac9711f4b0b8851ef5
+              expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage[{#SNMPINDEX}])=0 and last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency[{#SNMPINDEX}])=0'
+              name: 'UPS input line {#SNMPINDEX} reports no power'
+              opdata: 'Input: {ITEM.LASTVALUE1} / {ITEM.LASTVALUE2}'
+              priority: HIGH
+              description: 'Both input voltage and frequency are zero on this line.'
+              tags:
+                - tag: scope
+                  value: availability
+          master_item:
+            key: ups.metrics.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#LINE}'
+                - 1.3.6.1.2.1.33.1.3.3.1.1
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+        - uuid: c55e1f6b000f4ec8917fcd2c2fb74891
+          name: 'Output lines discovery'
+          type: DEPENDENT
+          key: ups.output.discovery
+          filter:
+            conditions:
+              - macro: '{#SNMPINDEX}'
+                value: ^1$
+                operator: NOT_MATCHES_REGEX
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1h
+          description: 'Discover additional output lines by UPS-MIB table index. Index 1 is already monitored by the original items. A missing row is disabled after one hour and removed after 30 days.'
+          item_prototypes:
+            - uuid: 50fddd3084964d4aa8929db0f85928ba
+              name: 'Output line {#SNMPINDEX}: Apparent power'
+              type: CALCULATED
+              key: 'upsOutputApparentPower[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: VA
+              params: '(1+last(//upsOutputVoltage[{#SNMPINDEX}])*last(//upsOutputCurrent[{#SNMPINDEX}]))*(nodata(//upsOutputVoltage[{#SNMPINDEX}],3m)+nodata(//upsOutputCurrent[{#SNMPINDEX}],3m)=0)-1'
+              description: 'Estimated apparent power on output line {#SNMPINDEX} in volt-amperes, calculated from RMS voltage and RMS current. Discard samples if a source measurement has been missing for three minutes.'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - ''
+                  error_handler: DISCARD_VALUE
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+                - tag: metric
+                  value: calculated
+            - uuid: 43c7e429bab045c78cf435c6d15b966b
+              name: 'Output line {#SNMPINDEX}: Current'
+              type: DEPENDENT
+              key: 'upsOutputCurrent[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: A
+              description: 'RMS current on output line {#SNMPINDEX} in amperes. The raw value is in tenths of an ampere.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.4.4.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+            - uuid: 07b29848a36349d8a7ec5e0d6e3d3a30
+              name: 'Output line {#SNMPINDEX}: Load'
+              type: DEPENDENT
+              key: 'upsOutputLoad[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              units: '%'
+              description: 'Percentage of the rated load on output line {#SNMPINDEX}, reported by upsOutputPercentLoad.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.4.4.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+              trigger_prototypes:
+                - uuid: a66df236b16e443a8aac8d39bcb416a3
+                  expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad[{#SNMPINDEX}],5m)>={$UPS.LOAD.CRIT}'
+                  name: 'Line {#SNMPINDEX}: Output load is critically high'
+                  opdata: 'Current load: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'The five-minute average output load on this line has reached the critical threshold.'
+                  tags:
+                    - tag: scope
+                      value: capacity
+                - uuid: 0c94c30d2384473088d22940a5facb8b
+                  expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad[{#SNMPINDEX}],5m)>{$UPS.LOAD.MAX} and avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad[{#SNMPINDEX}],5m)<{$UPS.LOAD.CRIT}'
+                  name: 'Line {#SNMPINDEX}: Output load is high'
+                  opdata: 'Current load: {ITEM.LASTVALUE1}'
+                  priority: AVERAGE
+                  description: 'The five-minute average output load on this line is above the warning threshold and below the critical threshold.'
+                  dependencies:
+                    - name: 'Line {#SNMPINDEX}: Output load is critically high'
+                      expression: 'avg(/INFOSEC UPS SYSTEM by SNMP/upsOutputLoad[{#SNMPINDEX}],5m)>={$UPS.LOAD.CRIT}'
+                  tags:
+                    - tag: scope
+                      value: capacity
+            - uuid: 3bd15f5cf2b946bdbe195d4c7223c8e3
+              name: 'Output line {#SNMPINDEX}: Power factor'
+              type: CALCULATED
+              key: 'upsOutputPowerFactor[{#SNMPINDEX}]'
+              history: 7d
+              value_type: FLOAT
+              params: '(1+(last(//upsOutputPower[{#SNMPINDEX}])+(last(//upsOutputVoltage[{#SNMPINDEX}])*last(//upsOutputCurrent[{#SNMPINDEX}])=0))/(last(//upsOutputVoltage[{#SNMPINDEX}])*last(//upsOutputCurrent[{#SNMPINDEX}])-(last(//upsOutputVoltage[{#SNMPINDEX}])*last(//upsOutputCurrent[{#SNMPINDEX}])=0)))*(nodata(//upsOutputVoltage[{#SNMPINDEX}],3m)+nodata(//upsOutputCurrent[{#SNMPINDEX}],3m)+nodata(//upsOutputPower[{#SNMPINDEX}],3m)=0)-1'
+              description: 'Estimated active power divided by apparent power on output line {#SNMPINDEX}. No sample is stored for zero apparent power, missing measurements or a ratio outside 0 to 1.'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1'
+                  error_handler: DISCARD_VALUE
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+                - tag: metric
+                  value: calculated
+            - uuid: bc701978a8ea471389e1c8d4f012656a
+              name: 'Output line {#SNMPINDEX}: Active power'
+              type: DEPENDENT
+              key: 'upsOutputPower[{#SNMPINDEX}]'
+              history: 7d
+              units: W
+              description: 'Active power delivered by output line {#SNMPINDEX} in watts.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.4.4.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+            - uuid: ccce926af5bd4484aa369eec25f380fd
+              name: 'Output line {#SNMPINDEX}: Voltage'
+              type: DEPENDENT
+              key: 'upsOutputVoltage[{#SNMPINDEX}]'
+              history: 7d
+              units: V
+              description: 'RMS voltage of output line {#SNMPINDEX} in volts.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '1.3.6.1.2.1.33.1.4.4.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: ups.metrics.walk
+              tags:
+                - tag: component
+                  value: output
+                - tag: line
+                  value: '{#SNMPINDEX}'
+          trigger_prototypes:
+            - uuid: ca7b247a76dc45b08e52c338d5e3f997
+              expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage[{#SNMPINDEX}],#2)<{$UPS.OUTPUT.VOLTAGE.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage[{#SNMPINDEX}],#2)>{$UPS.OUTPUT.VOLTAGE.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage[{#SNMPINDEX}],#2)=2 and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)<>2'
+              name: 'Output line {#SNMPINDEX} voltage is out of range'
+              opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.OUTPUT.VOLTAGE.MIN} - {$UPS.OUTPUT.VOLTAGE.MAX}'
+              priority: WARNING
+              description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured output voltage limits.'
+              tags:
+                - tag: scope
+                  value: performance
+          master_item:
+            key: ups.metrics.walk
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#LINE}'
+                - 1.3.6.1.2.1.33.1.4.4.1.1
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+      tags:
+        - tag: class
+          value: power
+        - tag: target
+          value: cs141
+        - tag: target
+          value: infosec
+      macros:
+        - macro: '{$ICMP_LOSS_WARN}'
+          value: '20'
+        - macro: '{$ICMP_RESPONSE_TIME_WARN}'
+          value: '0.15'
+        - macro: '{$SNMP.TIMEOUT}'
+          value: 5m
+          description: 'Time interval for the SNMP availability trigger.'
+        - macro: '{$UPS.BATTERY.CHARGE.CRIT}'
+          value: '15'
+          description: 'Battery charge critical threshold, in percent.'
+        - macro: '{$UPS.BATTERY.CHARGE.WARN}'
+          value: '30'
+          description: 'Battery charge warning threshold, in percent.'
+        - macro: '{$UPS.BATTERY.RUNTIME.CRIT}'
+          value: '5'
+          description: 'Critical threshold for remaining runtime on battery, in minutes.'
+        - macro: '{$UPS.BATTERY.RUNTIME.WARN}'
+          value: '15'
+          description: 'Warning threshold for remaining runtime on battery, in minutes. Keep above the critical threshold.'
+        - macro: '{$UPS.INPUT.FREQ.MAX}'
+          value: '55'
+          description: 'Maximum acceptable input frequency, in Hz. Adapt to the local supply.'
+        - macro: '{$UPS.INPUT.FREQ.MIN}'
+          value: '45'
+          description: 'Minimum acceptable input frequency, in Hz. Adapt to the local supply.'
+        - macro: '{$UPS.INPUT.VOLTAGE.MAX}'
+          value: '253'
+          description: 'Maximum acceptable input voltage, in V. Adapt to the local supply.'
+        - macro: '{$UPS.INPUT.VOLTAGE.MIN}'
+          value: '207'
+          description: 'Minimum acceptable input voltage, in V. Adapt to the local supply.'
+        - macro: '{$UPS.LOAD.CRIT}'
+          value: '90'
+          description: 'Critical threshold for the 5-minute average output load on each line, in percent.'
+        - macro: '{$UPS.LOAD.MAX}'
+          value: '80'
+          description: 'Warning threshold for the 5-minute average output load on each line, in percent. Keep below the critical threshold.'
+        - macro: '{$UPS.ONBATTERY.SECONDS.WARN}'
+          value: '60'
+          description: 'Time on battery in seconds before the prolonged battery operation alert.'
+        - macro: '{$UPS.OUTPUT.FREQ.MAX}'
+          value: '55'
+          description: 'Maximum acceptable output frequency, in Hz. Adapt to the local supply.'
+        - macro: '{$UPS.OUTPUT.FREQ.MIN}'
+          value: '45'
+          description: 'Minimum acceptable output frequency, in Hz. Adapt to the local supply.'
+        - macro: '{$UPS.OUTPUT.VOLTAGE.MAX}'
+          value: '253'
+          description: 'Maximum acceptable output voltage, in V. Adapt to the local supply.'
+        - macro: '{$UPS.OUTPUT.VOLTAGE.MIN}'
+          value: '207'
+          description: 'Minimum acceptable output voltage, in V. Adapt to the local supply.'
+        - macro: '{$UPS.TEMP.CRIT.MAX}'
+          value: '40'
+          description: 'High battery temperature critical threshold, in °C.'
+        - macro: '{$UPS.TEMP.CRIT.MIN}'
+          value: '0'
+          description: 'Low battery temperature critical threshold, in °C.'
+        - macro: '{$UPS.TEMP.WARN.MAX}'
+          value: '35'
+          description: 'High battery temperature warning threshold, in °C.'
+        - macro: '{$UPS.TEMP.WARN.MIN}'
+          value: '10'
+          description: 'Low battery temperature warning threshold, in °C.'
+      dashboards:
+        - uuid: 62866542cca54594bd1a5763dd7568c0
+          name: Overview
+          pages:
+            - name: Overview
+              widgets:
+                - type: item
+                  name: 'UPS Model'
+                  width: '36'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: description
+                      value: 'UPS Model'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsIdentModel.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Agent version'
+                  'y': '3'
+                  width: '36'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: description
+                      value: 'Agent version'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsIdentAgentSoftwareVersion.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: show.2
+                      value: '4'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: honeycomb
+                  name: 'Battery status'
+                  'y': '6'
+                  width: '12'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: items.0
+                      value: 'Battery Status'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: STRING
+                      name: reference
+                      value: GPTKL
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: B0BEC5
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: FF9800
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: FF0000
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                - type: graph
+                  'y': '9'
+                  width: '24'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output Load'
+                    - type: STRING
+                      name: reference
+                      value: ZFMMM
+                - type: honeycomb
+                  name: 'Output source'
+                  x: '12'
+                  'y': '6'
+                  width: '12'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: items.0
+                      value: 'Output source'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: STRING
+                      name: reference
+                      value: LSXUP
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: B0BEC5
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FF0000
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F57C00
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.4.color
+                      value: D32F2F
+                    - type: STRING
+                      name: thresholds.4.threshold
+                      value: '5'
+                    - type: STRING
+                      name: thresholds.5.color
+                      value: FBC02D
+                    - type: STRING
+                      name: thresholds.5.threshold
+                      value: '6'
+                    - type: STRING
+                      name: thresholds.6.color
+                      value: FBC02D
+                    - type: STRING
+                      name: thresholds.6.threshold
+                      value: '7'
+                - type: honeycomb
+                  name: Alarms
+                  x: '24'
+                  'y': '6'
+                  width: '12'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: items.0
+                      value: 'Alarms present'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: STRING
+                      name: reference
+                      value: WLFFM
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FF0000
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                - type: graph
+                  x: '24'
+                  'y': '9'
+                  width: '24'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Battery Charge'
+                    - type: STRING
+                      name: reference
+                      value: OTNHX
+                - type: item
+                  name: Uptime
+                  x: '36'
+                  width: '36'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: STRING
+                      name: description
+                      value: Uptime
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: 'system.net.uptime[sysUpTime.0]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Battery Charge'
+                  x: '36'
+                  'y': '3'
+                  width: '19'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Battery Charge'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsEstimatedChargeRemaining.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: show.2
+                      value: '4'
+                - type: item
+                  name: 'Battery temp'
+                  x: '36'
+                  'y': '6'
+                  width: '19'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Battery temp'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsAmbientTemperature.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: show.2
+                      value: '4'
+                - type: graph
+                  x: '48'
+                  'y': '9'
+                  width: '24'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Battery temperature'
+                    - type: STRING
+                      name: reference
+                      value: QYNGF
+                - type: item
+                  name: 'Battery time remaining'
+                  x: '55'
+                  'y': '3'
+                  width: '17'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Battery time remaining'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsEstimatedMinutesRemaining.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: show.2
+                      value: '4'
+                - type: item
+                  name: 'Output load'
+                  x: '55'
+                  'y': '6'
+                  width: '17'
+                  height: '3'
+                  hide_header: 'YES'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: description
+                      value: 'Output load'
+                    - type: INTEGER
+                      name: desc_v_pos
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        key: upsOutputLoad.0
+                    - type: INTEGER
+                      name: show.0
+                      value: '1'
+                    - type: INTEGER
+                      name: show.1
+                      value: '2'
+                    - type: INTEGER
+                      name: show.2
+                      value: '4'
+            - name: Metrics
+              widgets:
+                - type: graph
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Input voltage'
+                    - type: STRING
+                      name: reference
+                      value: INVTK
+                - type: graph
+                  'y': '5'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Input frequency'
+                    - type: STRING
+                      name: reference
+                      value: INFRQ
+                - type: graph
+                  'y': '10'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output power'
+                    - type: STRING
+                      name: reference
+                      value: OUPWR
+                - type: graph
+                  'y': '15'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output current'
+                    - type: STRING
+                      name: reference
+                      value: OUTCR
+                - type: graph
+                  'y': '20'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Battery voltage'
+                    - type: STRING
+                      name: reference
+                      value: BATVT
+                - type: graph
+                  x: '36'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output voltage'
+                    - type: STRING
+                      name: reference
+                      value: OUTVK
+                - type: graph
+                  x: '36'
+                  'y': '5'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output frequency'
+                    - type: STRING
+                      name: reference
+                      value: OUFRQ
+                - type: graph
+                  x: '36'
+                  'y': '10'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output apparent power'
+                    - type: STRING
+                      name: reference
+                      value: OUAPP
+                - type: graph
+                  x: '36'
+                  'y': '15'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Output power factor'
+                    - type: STRING
+                      name: reference
+                      value: OUTPF
+                - type: graph
+                  x: '36'
+                  'y': '20'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'INFOSEC UPS SYSTEM by SNMP'
+                        name: 'Battery runtime remaining'
+                    - type: STRING
+                      name: reference
+                      value: BATRN
+      valuemaps:
+        - uuid: 7e2768e8a56d4e7fb7e601318b07fec4
+          name: 'INFOSEC - BatteryStatus'
+          mappings:
+            - value: '1'
+              newvalue: Unknown
+            - value: '2'
+              newvalue: 'Battery normal'
+            - value: '3'
+              newvalue: 'Battery low'
+            - value: '4'
+              newvalue: 'Battery depleted'
+        - uuid: ae7e1f701c824b719d6fa73b0024f5eb
+          name: 'INFOSEC - OutputSource'
+          mappings:
+            - value: '1'
+              newvalue: Other
+            - value: '2'
+              newvalue: None
+            - value: '3'
+              newvalue: Normal
+            - value: '4'
+              newvalue: Bypass
+            - value: '5'
+              newvalue: Battery
+            - value: '6'
+              newvalue: Booster
+            - value: '7'
+              newvalue: Reducer
+        - uuid: 533e031d29d5435cb867672b5738deda
+          name: 'Service state'
+          mappings:
+            - value: '0'
+              newvalue: Down
+            - value: '1'
+              newvalue: Up
+        - uuid: cca9249c48a745a39b8289b81b5422aa
+          name: zabbix.host.available
+          mappings:
+            - value: '0'
+              newvalue: 'not available'
+            - value: '1'
+              newvalue: available
+            - value: '2'
+              newvalue: unknown
+  triggers:
+    - uuid: 3726c038a6104f30a65e964aa961e4dc
+      expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedMinutesRemaining.0)<={$UPS.BATTERY.RUNTIME.CRIT} and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=5'
+      name: 'Battery runtime is critically low'
+      opdata: 'Remaining: {ITEM.LASTVALUE1}'
+      priority: HIGH
+      description: 'The UPS is on battery and the estimated runtime has reached the critical threshold.'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: 1f7867ca63de404b845f9a4b0829c07a
+      expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedMinutesRemaining.0)<={$UPS.BATTERY.RUNTIME.WARN} and last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedMinutesRemaining.0)>{$UPS.BATTERY.RUNTIME.CRIT} and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=5'
+      name: 'Battery runtime is low'
+      opdata: 'Remaining: {ITEM.LASTVALUE1}'
+      priority: AVERAGE
+      description: 'The UPS is on battery and the remaining runtime is within the warning range.'
+      dependencies:
+        - name: 'Battery runtime is critically low'
+          expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsEstimatedMinutesRemaining.0)<={$UPS.BATTERY.RUNTIME.CRIT} and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=5'
+      tags:
+        - tag: scope
+          value: capacity
+    - uuid: 77549dd1fe7c42eda9f8878618b10af1
+      expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0,#2)<{$UPS.INPUT.FREQ.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0,#2)>{$UPS.INPUT.FREQ.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0,#2)=2 and (last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0)<>0 or last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0)<>0)'
+      name: 'Input line 1 frequency is out of range'
+      opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.INPUT.FREQ.MIN} - {$UPS.INPUT.FREQ.MAX}'
+      priority: WARNING
+      description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured input frequency limits.'
+      tags:
+        - tag: scope
+          value: performance
+    - uuid: f3d190e4804a4b3794fbf4e0778bc327
+      expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0,#2)<{$UPS.INPUT.VOLTAGE.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0,#2)>{$UPS.INPUT.VOLTAGE.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0,#2)=2 and (last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0)<>0 or last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0)<>0)'
+      name: 'Input line 1 voltage is out of range'
+      opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.INPUT.VOLTAGE.MIN} - {$UPS.INPUT.VOLTAGE.MAX}'
+      priority: WARNING
+      description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured input voltage limits.'
+      tags:
+        - tag: scope
+          value: performance
+    - uuid: e6cb90ab761d4b40b120c94a32587770
+      expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsOutputFrequency.0,#2)<{$UPS.OUTPUT.FREQ.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsOutputFrequency.0,#2)>{$UPS.OUTPUT.FREQ.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsOutputFrequency.0,#2)=2 and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)<>2'
+      name: 'Output frequency is out of range'
+      opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.OUTPUT.FREQ.MIN} - {$UPS.OUTPUT.FREQ.MAX}'
+      priority: WARNING
+      description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured output frequency limits.'
+      tags:
+        - tag: scope
+          value: performance
+    - uuid: 13ea12489b0e4874b8527a21aa6b4993
+      expression: '(max(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage.0,#2)<{$UPS.OUTPUT.VOLTAGE.MIN} or min(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage.0,#2)>{$UPS.OUTPUT.VOLTAGE.MAX}) and count(/INFOSEC UPS SYSTEM by SNMP/upsOutputVoltage.0,#2)=2 and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)<>2'
+      name: 'Output line 1 voltage is out of range'
+      opdata: 'Current: {ITEM.LASTVALUE1} | Limits: {$UPS.OUTPUT.VOLTAGE.MIN} - {$UPS.OUTPUT.VOLTAGE.MAX}'
+      priority: WARNING
+      description: 'Two consecutive readings are below the minimum or above the maximum. Check the configured output voltage limits.'
+      tags:
+        - tag: scope
+          value: performance
+    - uuid: f50783e69dbf4259873f828de6f10ecd
+      expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsAlarmsPresent.0)>0 and last(/INFOSEC UPS SYSTEM by SNMP/upsAlarmDetails)<>"No active alarms"'
+      name: 'UPS has active alarms'
+      opdata: 'Alarms: {ITEM.LASTVALUE1} | {ITEM.LASTVALUE2}'
+      priority: WARNING
+      description: 'At least one alarm is active. Check the current alarm details or the UPS console if the agent only exposes a count.'
+      tags:
+        - tag: scope
+          value: availability
+    - uuid: 3fc17ed84d66489ba747a78a779502e1
+      expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsSecondsOnBattery.0)>{$UPS.ONBATTERY.SECONDS.WARN} and last(/INFOSEC UPS SYSTEM by SNMP/upsOutputSource.0)=5'
+      name: 'UPS has been on battery for too long'
+      opdata: 'Time on battery: {ITEM.LASTVALUE1}'
+      priority: HIGH
+      description: 'UPS has been running on battery longer than the configured threshold.'
+      tags:
+        - tag: scope
+          value: availability
+    - uuid: dbc3a8dbc69b4221b209f60a654ee3ae
+      expression: 'last(/INFOSEC UPS SYSTEM by SNMP/upsInputVoltage.0)=0 and last(/INFOSEC UPS SYSTEM by SNMP/upsInputFrequency.0)=0'
+      name: 'UPS input line 1 reports no power'
+      opdata: 'Input: {ITEM.LASTVALUE1} / {ITEM.LASTVALUE2}'
+      priority: HIGH
+      description: 'Both input voltage and frequency on line 1 are zero. A transfer to battery alone does not trigger this alert.'
+      tags:
+        - tag: scope
+          value: availability
+  graphs:
+    - uuid: 9261188eb5444ead955aee21582f4d78
+      name: 'Battery Charge'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsEstimatedChargeRemaining.0
+    - uuid: 1324c349aac14002869c8e9c14b0bde8
+      name: 'Battery runtime remaining'
+      show_work_period: 'NO'
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsEstimatedMinutesRemaining.0
+    - uuid: 0310a232d2394262a1677e8fca0a16be
+      name: 'Battery temperature'
+      yaxismax: '60'
+      show_work_period: 'NO'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      graph_items:
+        - color: 0040FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsAmbientTemperature.0
+    - uuid: 9b04f22490034375a792f0d963127827
+      name: 'Battery voltage'
+      show_work_period: 'NO'
+      graph_items:
+        - color: 2774A4
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsBatteryVoltage.0
+    - uuid: 661c6cf65cb64cd795ace4fc1c8e6c86
+      name: 'ICMP response time'
+      graph_items:
+        - color: 199C0D
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: icmppingsec
+    - uuid: 5044f6e3525140689da493450fe9a8c7
+      name: 'Input frequency'
+      show_work_period: 'NO'
+      graph_items:
+        - color: 0040FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsInputFrequency.0
+    - uuid: 61173bb61cc247af9cc0d5cbbb1badf6
+      name: 'Input voltage'
+      graph_items:
+        - color: 0040FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsInputVoltage.0
+    - uuid: 2a2e497b55194591a549ab5c744e755d
+      name: 'Output apparent power'
+      show_work_period: 'NO'
+      graph_items:
+        - color: 8E24AA
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputApparentPower.0
+    - uuid: 41a369c94bde4b06be706ec32543cd22
+      name: 'Output current'
+      graph_items:
+        - color: 2774A4
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputCurrent.0
+    - uuid: bb84e6a7454f4e4e9e10edd91e426464
+      name: 'Output frequency'
+      show_work_period: 'NO'
+      graph_items:
+        - color: 00A8FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputFrequency.0
+    - uuid: 3f3ec07da1d64dac899c5dcb7cc79000
+      name: 'Output Load'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      graph_items:
+        - color: 1A7C11
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputLoad.0
+    - uuid: 6720e5cdc0494cafa15ac5c1d8b96a44
+      name: 'Output power'
+      graph_items:
+        - color: F63100
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputPower.0
+    - uuid: de820a15ed1d4dd8afd0c4b20bd18f1e
+      name: 'Output power factor'
+      yaxismax: '1'
+      show_work_period: 'NO'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      graph_items:
+        - color: 00897B
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputPowerFactor.0
+    - uuid: e19bbeb7d5464dd38f83a8be673319ed
+      name: 'Output Status'
+      yaxismin: '1'
+      yaxismax: '7'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      graph_items:
+        - color: 0040FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputSource.0
+    - uuid: f4ba0109a1ba468f9bd7e7bb746c07e4
+      name: 'Output voltage'
+      graph_items:
+        - color: 00A8FF
+          item:
+            host: 'INFOSEC UPS SYSTEM by SNMP'
+            key: upsOutputVoltage.0
