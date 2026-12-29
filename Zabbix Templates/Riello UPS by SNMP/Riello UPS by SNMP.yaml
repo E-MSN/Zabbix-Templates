@@ -1,0 +1,4251 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: f7ec5705349f4f36bb09adde912418cb
+      name: Templates/Power
+  templates:
+    - uuid: 9438bb0a79ca489d909b43b9f85e10ec
+      template: 'Riello UPS by SNMP'
+      name: 'Riello UPS by SNMP'
+      description: |
+        Template for monitoring Riello UPS systems equipped with NetMan
+        network management cards.
+        
+        MIBs used:
+        - SNMPv2-MIB
+        - UPS-MIB
+        - RIELLOUPS-MIB
+      vendor:
+        name: E-MSN
+        version: 7.4-3
+      groups:
+        - name: Templates/Power
+      items:
+        - uuid: 54c55db54c844cbdb47888ba1b619d8c
+          name: 'ICMP ping'
+          type: SIMPLE
+          key: icmpping
+          history: 7d
+          trends: '0'
+          valuemap:
+            name: 'Service state'
+          tags:
+            - tag: component
+              value: icmp
+          triggers:
+            - uuid: 3321be0ca7434c99b66ff7c16de150a7
+              expression: 'max(/Riello UPS by SNMP/icmpping,#3)=0'
+              name: 'ICMP Ping: Unavailable by ICMP ping'
+              priority: HIGH
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: 623c07476fe94fa7b1812b437ea78906
+          name: 'ICMP loss'
+          type: SIMPLE
+          key: icmppingloss
+          history: 7d
+          value_type: FLOAT
+          units: '%'
+          tags:
+            - tag: component
+              value: icmp
+          triggers:
+            - uuid: ac31d5bd369f40d59b22f9b0cce23e5e
+              expression: 'min(/Riello UPS by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/Riello UPS by SNMP/icmppingloss,5m)<100'
+              name: 'ICMP Ping: High ICMP ping loss'
+              priority: AVERAGE
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Riello UPS by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: 3f89fb1db5ce43fe8554ed899734bd84
+          name: 'ICMP response time'
+          type: SIMPLE
+          key: icmppingsec
+          history: 7d
+          value_type: FLOAT
+          units: s
+          tags:
+            - tag: component
+              value: icmp
+          triggers:
+            - uuid: 10a0e2c1c8594176af6fde4961a0e2df
+              expression: 'avg(/Riello UPS by SNMP/icmppingsec,5m)>{$ICMP_RESPONSE_TIME_WARN}'
+              name: 'ICMP Ping: High ICMP ping response time'
+              priority: WARNING
+              dependencies:
+                - name: 'ICMP Ping: High ICMP ping loss'
+                  expression: 'min(/Riello UPS by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/Riello UPS by SNMP/icmppingloss,5m)<100'
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Riello UPS by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: 62292d08a8004b81afac8f588784524e
+          name: 'Active alarms'
+          type: DEPENDENT
+          key: riello.ups.alarms.count
+          history: 30d
+          trends: '0'
+          description: 'Alarm count or decoded descriptors. Retains a fallback if no alarm table is provided.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.count
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.alarms.summary
+          tags:
+            - tag: component
+              value: alarms
+          triggers:
+            - uuid: 47509a6736a645298902db37976cb08c
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.alarms.count,15m)=1'
+              name: 'Riello: Alarm counter data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: 555a957fdfe84d258cb71f83b89456a5
+          name: 'Decode alarm tables'
+          type: DEPENDENT
+          key: riello.ups.alarms.summary
+          history: '0'
+          value_type: TEXT
+          description: 'Decode alarm descriptor OIDs from both MIBs. Use the higher reported counter to avoid counting the same alarm twice.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var fields = {}, rows = value.split(/\r?\n/), i, m;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)\s*$/);
+                      if (m) fields[m[1]] = Number(m[2]);
+                  }
+                  function read(id) { return fields['1.3.6.1.4.1.5491.10.1.' + id]; }
+                  
+                  var standard = ["Battery needs replacement", "On battery", "Low battery", "Battery depleted", "Temperature abnormal", "Input fault", "Output fault", "Output overload", "On bypass", "Bypass fault", "Output off by request", "UPS off by request", "Charger failed", "Output off", "System off", "Fan failure", "Fuse failure", "General fault", "Diagnostic test failed", "UPS communication lost", "Awaiting power", "Shutdown pending", "Shutdown imminent", "Test in progress"], riello = ["Battery needs replacement", "On battery", "Low battery", "Shutdown imminent", "Temperature abnormal", "UPS fault", "Internal fault", "Output overload", "On bypass", "Bypass fault", "Shutdown imminent"];
+                  var roots = ['1.3.6.1.2.1.33.1.6.', '1.3.6.1.4.1.5491.10.1.6.'];
+                  var counters = [fields[roots[0] + '1.0'], fields[roots[1] + '1.0']];
+                  if (!(counters[0] >= 0 || counters[1] >= 0)) throw 'No alarm counter';
+                  var count = Math.max(counters[0] || 0, counters[1] || 0);
+                  var names = [], id, oid, j, label, root, code;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:OID:\s*)?(.+?)\s*$/);
+                      if (!m) continue;
+                      id = m[1];
+                      if (id.indexOf(roots[0] + '2.1.2.') !== 0 && id.indexOf(roots[1] + '2.1.2.') !== 0) continue;
+                      oid = m[2].replace(/^\./, '').replace(/^iso\./, '1.');
+                      label = oid;
+                      for (j = 0; j < roots.length; j++) {
+                          root = roots[j] + '3.';
+                          if (oid.indexOf(root) === 0) {
+                              code = Number(oid.substring(root.length));
+                              label = (j === 0 ? standard : riello)[code - 1] || oid;
+                          }
+                      }
+                      if (names.indexOf(label) < 0) names.push(label);
+                  }
+                  if (!count) names = [];
+                  if (names.length < count) names.push('Unidentified alarms: ' + (count - names.length));
+                  return JSON.stringify({count:count, text:names.length ? names.sort().join(', ') : 'None'});
+          master_item:
+            key: riello.ups.walk.alarms
+          tags:
+            - tag: component
+              value: raw
+        - uuid: f8ac834d45fe484c86aa48bfd7cc6201
+          name: 'Active alarm details'
+          type: DEPENDENT
+          key: riello.ups.alarms.text
+          history: 30d
+          value_type: TEXT
+          description: 'Alarm count or decoded descriptors. Retains a fallback if no alarm table is provided.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.text
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.alarms.summary
+          tags:
+            - tag: component
+              value: alarms
+        - uuid: 519a22463a4b48ed93477d463706714c
+          name: 'Battery charge'
+          type: DEPENDENT
+          key: riello.ups.battery.charge
+          history: 30d
+          units: '%'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.4.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.4.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: c8ff628c8a37459686fb193ae3e21314
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.battery.charge,15m)=1'
+              name: 'Riello: Battery charge data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: c10adf65659d4d46880129933e555802
+          name: 'Battery charging flag'
+          type: DEPENDENT
+          key: riello.ups.battery.charging
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.12.0. Informational only. The card may return 0 at full charge on utility power.'
+          valuemap:
+            name: 'Riello charging flag'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.12.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 7a7b1e6713e84847ad2a1f3d17d60236
+          name: 'Battery current'
+          type: DEPENDENT
+          key: riello.ups.battery.current
+          history: 30d
+          value_type: FLOAT
+          units: A
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.6.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.6.0
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: f68f08e90d164f46be9007ac9e2c497e
+          name: 'Battery branch voltage difference'
+          type: DEPENDENT
+          key: riello.ups.battery.difference
+          history: 30d
+          value_type: FLOAT
+          units: V
+          description: 'Computed from the magnitudes of both branches in one poll. Missing or invalid pairs are discarded.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var fields = {}, rows = value.split(/\r?\n/), i, m;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)\s*$/);
+                      if (m) fields[m[1]] = Number(m[2]);
+                  }
+                  function read(id) { return fields['1.3.6.1.4.1.5491.10.1.' + id]; }
+                  
+                  var a = Math.abs(read('2.8.0')), b = Math.abs(read('2.9.0'));
+                  if (!(a > 1 && b > 1)) return null;
+                  return Math.abs(a - b) * Number("{$UPS.BATTERY.BRANCH.SCALE}");
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 0655e981f1174128a319edbf96286e48
+          name: 'Time on battery'
+          type: DEPENDENT
+          key: riello.ups.battery.elapsed
+          history: 30d
+          units: s
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.2.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.2.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 36fa9106af4c413db88bee5bedb406f8
+          name: 'Battery branch voltage imbalance'
+          type: DEPENDENT
+          key: riello.ups.battery.imbalance
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Computed from the magnitudes of both branches in one poll. Missing or invalid pairs are discarded.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var fields = {}, rows = value.split(/\r?\n/), i, m;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)\s*$/);
+                      if (m) fields[m[1]] = Number(m[2]);
+                  }
+                  function read(id) { return fields['1.3.6.1.4.1.5491.10.1.' + id]; }
+                  
+                  var a = Math.abs(read('2.8.0')), b = Math.abs(read('2.9.0'));
+                  if (!(a > 1 && b > 1)) return null;
+                  return 200 * Math.abs(a - b) / (a + b);
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 21ac1f36514047ff83ef8361172f1bb2
+              expression: '{$UPS.BATTERY.IMBALANCE.MAX}>0 and min(/Riello UPS by SNMP/riello.ups.battery.imbalance,5m)>{$UPS.BATTERY.IMBALANCE.MAX}'
+              name: 'Riello: Battery branch voltage imbalance'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+        - uuid: 5fc52d306b56446992e621e11cc243c0
+          name: 'Negative branch current'
+          type: DEPENDENT
+          key: riello.ups.battery.negative.current
+          history: 30d
+          value_type: FLOAT
+          units: A
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.11.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.11.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 87de21b643b446c982ded3758fb535f7
+          name: 'Negative branch voltage'
+          type: DEPENDENT
+          key: riello.ups.battery.negative.voltage
+          history: 30d
+          value_type: FLOAT
+          units: V
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.9.0. Check scaling on the front panel.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.9.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '{$UPS.BATTERY.BRANCH.SCALE}'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: d3cd5f0c1ea241dda53717cd76955218
+          name: 'Positive branch current'
+          type: DEPENDENT
+          key: riello.ups.battery.positive.current
+          history: 30d
+          value_type: FLOAT
+          units: A
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.10.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.10.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: a78c58c61c2f4e159ced9f35dcb1029f
+          name: 'Positive branch voltage'
+          type: DEPENDENT
+          key: riello.ups.battery.positive.voltage
+          history: 30d
+          value_type: FLOAT
+          units: V
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.8.0. Check scaling on the front panel.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.8.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '{$UPS.BATTERY.BRANCH.SCALE}'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 43ac3316e145475d926d0dfea0896f44
+          name: 'Remaining runtime'
+          type: DEPENDENT
+          key: riello.ups.battery.runtime
+          history: 30d
+          units: min
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.3.0. Estimated minutes at the current load.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.3.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 98b5139384214877bca6358695985936
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.battery.runtime,15m)=1'
+              name: 'Riello: Battery runtime data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: a8ecbfd16bf844eca483c382f209c597
+          name: 'Battery status'
+          type: DEPENDENT
+          key: riello.ups.battery.status
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.1.0. '
+          valuemap:
+            name: 'Riello battery status'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.1.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 1968681ea4794bcca7488d650e51f0e3
+              expression: 'last(/Riello UPS by SNMP/riello.ups.battery.status)=4'
+              name: 'Riello: Battery depleted'
+              priority: DISASTER
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+            - uuid: 8b60e9df95544d78aff94c47a3875131
+              expression: 'last(/Riello UPS by SNMP/riello.ups.battery.status)=3'
+              name: 'Riello: Battery low'
+              priority: HIGH
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+            - uuid: 1cbb1c71183a40dcbf802a98c8461cf2
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.battery.status,15m)=1'
+              name: 'Riello: Battery status data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: 687d27476e804590b6923eb2f99a1c0f
+          name: 'Battery temperature'
+          type: DEPENDENT
+          key: riello.ups.battery.temperature
+          history: 30d
+          value_type: FLOAT
+          units: °C
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.7.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.7.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 38ba5ae290c34567abbcb9915a33e6bb
+              expression: 'min(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)>{$UPS.BATTERY.TEMP.CRIT}'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.battery.temperature)<={$UPS.BATTERY.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+              name: 'Riello: Battery temperature is critical'
+              priority: HIGH
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+            - uuid: 536c28d3f12e413aa90dff50e537fc6b
+              expression: 'min(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)>{$UPS.BATTERY.TEMP.WARN} and min(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)<={$UPS.BATTERY.TEMP.CRIT}'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.battery.temperature)<={$UPS.BATTERY.TEMP.WARN}-{$UPS.TEMP.HYST} or min(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)>{$UPS.BATTERY.TEMP.CRIT}'
+              name: 'Riello: Battery temperature is high'
+              priority: WARNING
+              dependencies:
+                - name: 'Riello: Battery temperature is critical'
+                  expression: 'min(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)>{$UPS.BATTERY.TEMP.CRIT}'
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.battery.temperature)<={$UPS.BATTERY.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+            - uuid: e4963bd7697e4f3186d137680a645964
+              expression: 'max(/Riello UPS by SNMP/riello.ups.battery.temperature,5m)<{$UPS.BATTERY.TEMP.MIN}'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.battery.temperature)>={$UPS.BATTERY.TEMP.MIN}+{$UPS.TEMP.HYST}'
+              name: 'Riello: Battery temperature is low'
+              priority: AVERAGE
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: health
+        - uuid: f36451b9b8934d26b658ee0a826f1d39
+          name: 'Battery voltage'
+          type: DEPENDENT
+          key: riello.ups.battery.voltage
+          history: 30d
+          value_type: FLOAT
+          units: V
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.2.5.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.2.5.0
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.battery
+          tags:
+            - tag: component
+              value: battery
+        - uuid: c6d22764fd004a8c8dae44c161a23fd4
+          name: 'Bypass frequency'
+          type: DEPENDENT
+          key: riello.ups.bypass.frequency
+          history: 30d
+          value_type: FLOAT
+          units: Hz
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.5.1.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.5.1.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.bypass
+          tags:
+            - tag: component
+              value: bypass
+        - uuid: 7fc6f1d22ea5419aa111598a8a5b8bef
+          name: 'Bypass phase count'
+          type: DEPENDENT
+          key: riello.ups.bypass.lines
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.5.2.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.5.2.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.walk.bypass
+          tags:
+            - tag: component
+              value: bypass
+        - uuid: 1845b89d9cd3480784fee6b4a4966dd2
+          name: 'System contact'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.4.0]'
+          key: riello.ups.card.contact
+          delay: 15m
+          history: 30d
+          value_type: CHAR
+          description: 'SNMPv2-MIB. The card may return an empty string.'
+          inventory_link: CONTACT
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          tags:
+            - tag: component
+              value: system
+        - uuid: e5647b32d3bb4fbe970af35a23979949
+          name: 'System description'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.1.0]'
+          key: riello.ups.card.description
+          delay: 15m
+          history: 30d
+          value_type: CHAR
+          description: 'SNMPv2-MIB. The card may return an empty string.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          tags:
+            - tag: component
+              value: system
+        - uuid: 5ad9a34022ec4f5a979f55e543e32d06
+          name: 'Management card firmware'
+          type: DEPENDENT
+          key: riello.ups.card.firmware
+          history: 30d
+          value_type: CHAR
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.4.0. '
+          inventory_link: SOFTWARE_APP_A
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.4.0
+                - '0'
+            - type: TRIM
+              parameters:
+                - ' '
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+          triggers:
+            - uuid: 74870a0727214f369f3604a244b9a82c
+              expression: 'change(/Riello UPS by SNMP/riello.ups.card.firmware)=1'
+              name: 'Riello: Management card firmware changed'
+              opdata: '{ITEM.LASTVALUE1}'
+              priority: INFO
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: identity
+                - tag: scope
+                  value: notice
+        - uuid: 0052e6b707bf4a1080b0a96b6da406a7
+          name: 'System location'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.6.0]'
+          key: riello.ups.card.location
+          delay: 15m
+          history: 30d
+          value_type: CHAR
+          description: 'SNMPv2-MIB. The card may return an empty string.'
+          inventory_link: LOCATION
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          tags:
+            - tag: component
+              value: system
+        - uuid: 412da2c49f3342c1b0a99d686713340e
+          name: 'Management card model'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.5491.5.1.1.8.0]'
+          key: riello.ups.card.model
+          delay: 15m
+          history: 30d
+          value_type: CHAR
+          description: 'Riello legacy management card identification.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          tags:
+            - tag: component
+              value: system
+        - uuid: 8a3671d6ee654069a42dfceeb7563f88
+          name: 'System name'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.5.0]'
+          key: riello.ups.card.name
+          delay: 15m
+          history: 30d
+          value_type: CHAR
+          description: 'SNMPv2-MIB. The card may return an empty string.'
+          inventory_link: NAME
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          tags:
+            - tag: component
+              value: system
+        - uuid: fc0913cc7b7041a48fb7056a39dbe000
+          name: 'Management agent uptime'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.3.0]'
+          key: riello.ups.card.uptime
+          history: 30d
+          trends: '0'
+          units: uptime
+          description: 'SNMPv2-MIB sysUpTime. Measures the management agent, not the UPS power-on time.'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 6a73754d70834371bc52b835f6627700
+              expression: 'change(/Riello UPS by SNMP/riello.ups.card.uptime)<0 and last(/Riello UPS by SNMP/riello.ups.card.uptime)<600'
+              name: 'Riello: Management agent restarted or uptime counter wrapped'
+              priority: INFO
+              description: 'sysUpTime refers to the SNMP agent. A wrap is possible after approximately 497 days.'
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: system
+                - tag: scope
+                  value: notice
+        - uuid: 5bbff39ed91c4e48bf9bf98fa72c7773
+          name: 'UPS firmware'
+          type: DEPENDENT
+          key: riello.ups.firmware
+          history: 30d
+          value_type: CHAR
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.3.0. '
+          inventory_link: SOFTWARE
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.3.0
+                - '0'
+            - type: TRIM
+              parameters:
+                - ' '
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+          triggers:
+            - uuid: 47bf193762524acd8826f6f1133778d2
+              expression: 'change(/Riello UPS by SNMP/riello.ups.firmware)=1'
+              name: 'Riello: UPS firmware changed'
+              opdata: '{ITEM.LASTVALUE1}'
+              priority: INFO
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: identity
+                - tag: scope
+                  value: notice
+        - uuid: e8693be61afd410d9e6c5d5025a7914b
+          name: 'Input line faults'
+          type: DEPENDENT
+          key: riello.ups.input.faults
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.1.0. Counter of transitions to an out-of-tolerance input. Resets are ignored by change detection.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.3.1.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.input
+          tags:
+            - tag: component
+              value: input
+          triggers:
+            - uuid: c331e85665b14fd383333aa7cb454bce
+              expression: 'change(/Riello UPS by SNMP/riello.ups.input.faults)>0'
+              name: 'Riello: New input line fault'
+              priority: WARNING
+              description: 'Raised on a positive change of the cumulative input fault counter.'
+              dependencies:
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: performance
+        - uuid: 431c079ec7df4ca1a7bbdd4f9fa7f805
+          name: 'Input phase count'
+          type: DEPENDENT
+          key: riello.ups.input.lines
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.2.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.3.2.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.walk.input
+          tags:
+            - tag: component
+              value: input
+          triggers:
+            - uuid: af8da290ed364a77a06995967b49e3ad
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.input.lines,15m)=1'
+              name: 'Riello: Input phase count data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: 0d953ae0c1b04e61822633b7e4180906
+          name: Manufacturer
+          type: DEPENDENT
+          key: riello.ups.manufacturer
+          history: 30d
+          value_type: CHAR
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.1.0. '
+          inventory_link: VENDOR
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.1.0
+                - '0'
+            - type: TRIM
+              parameters:
+                - ' '
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 733d6f16a7c94129848aa439d2c38931
+          name: 'UPS model'
+          type: DEPENDENT
+          key: riello.ups.model
+          history: 30d
+          value_type: CHAR
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.2.0. '
+          inventory_link: MODEL
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.2.0
+                - '0'
+            - type: TRIM
+              parameters:
+                - ' '
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 96662694d1124d16abcc244d7c80d4cd
+          name: 'Nominal battery capacity (raw)'
+          type: DEPENDENT
+          key: riello.ups.nominal.battery.capacity
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.12.0. Device-reported value. Zero can mean unavailable. The MIB does not specify the unit.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.12.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 384a11a12c864d9aa8748d68bd075ecd
+          name: 'Nominal battery voltage'
+          type: DEPENDENT
+          key: riello.ups.nominal.battery.voltage
+          history: 30d
+          trends: '0'
+          units: V
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.11.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.11.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: ffa1db9b7507402190e39e7e2d3e2043
+          name: 'Nominal output frequency'
+          type: DEPENDENT
+          key: riello.ups.nominal.frequency
+          history: 30d
+          value_type: FLOAT
+          trends: '0'
+          units: Hz
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.14.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.14.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 4433808150ca430fa0d2e0d2a29dc19e
+          name: 'I/O configuration code'
+          type: DEPENDENT
+          key: riello.ups.nominal.io.configuration
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.7.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.7.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 4d0937330b394e4ca41369bc4c39a61d
+          name: 'Nominal active power'
+          type: DEPENDENT
+          key: riello.ups.nominal.power.active
+          history: 30d
+          trends: '0'
+          units: W
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.10.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.10.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 54563161013941d2af01d40fba7d61d8
+          name: 'Nominal apparent power'
+          type: DEPENDENT
+          key: riello.ups.nominal.power.apparent
+          history: 30d
+          trends: '0'
+          units: VA
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.9.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.9.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 37b08d0097f74c7cb2c01f6f39cf5020
+          name: 'UPS type code'
+          type: DEPENDENT
+          key: riello.ups.nominal.type
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.8.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.8.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: a967f4b7396c4ca8a7f2f7e30c312d7c
+          name: 'Nominal output voltage'
+          type: DEPENDENT
+          key: riello.ups.nominal.voltage
+          history: 30d
+          trends: '0'
+          units: V
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.1.13.0. Device-reported value. Zero can mean unavailable.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.13.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: 095016658b9d4fa499e76a85c64b9518
+          name: 'Output frequency'
+          type: DEPENDENT
+          key: riello.ups.output.frequency
+          history: 30d
+          value_type: FLOAT
+          units: Hz
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.2.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.4.2.0
+                - '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          master_item:
+            key: riello.ups.walk.output
+          tags:
+            - tag: component
+              value: output
+        - uuid: 81f99078fa4f499790c90fd9d38c880f
+          name: 'Output phase count'
+          type: DEPENDENT
+          key: riello.ups.output.lines
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.3.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.4.3.0
+                - '0'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 5m
+          master_item:
+            key: riello.ups.walk.output
+          tags:
+            - tag: component
+              value: output
+        - uuid: e65fe212538b47678715a40be92b285e
+          name: 'Maximum phase load'
+          type: DEPENDENT
+          key: riello.ups.output.load.max
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          description: 'Maximum of reported output phase loads.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.peak
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: riello.ups.output.summary
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 53867bd916c74dfbba2fed3820c0bccb
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.output.load.max,15m)=1'
+              name: 'Riello: Phase load data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+        - uuid: 56dfe60a643749a19cdb02a8d8819f69
+          name: 'Output phase load spread'
+          type: DEPENDENT
+          key: riello.ups.output.load.spread
+          history: 30d
+          value_type: FLOAT
+          units: pp
+          description: 'Maximum minus minimum load, in percentage points.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.spread
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: riello.ups.output.summary
+          tags:
+            - tag: component
+              value: output
+        - uuid: 14448afcf65d41d8a3b83a8d2c0b0dfb
+          name: 'Total output active power'
+          type: DEPENDENT
+          key: riello.ups.output.power.active
+          history: 30d
+          value_type: FLOAT
+          units: W
+          description: 'Sum of the UPS watt readings, including zero readings.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.watts
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: riello.ups.output.summary
+          tags:
+            - tag: component
+              value: output
+        - uuid: b38148a7d9da470490a407c7bb79f5c3
+          name: 'Total output apparent power'
+          type: DEPENDENT
+          key: riello.ups.output.power.apparent
+          history: 30d
+          value_type: FLOAT
+          units: VA
+          description: 'Arithmetic sum of phase RMS voltage times RMS current. Requires line-to-neutral measurements.'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.va
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: riello.ups.output.summary
+          tags:
+            - tag: component
+              value: output
+        - uuid: f990c92407f54b078bfd85d80a6b7ca2
+          name: 'Output source'
+          type: DEPENDENT
+          key: riello.ups.output.source
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.1.0. Current operating mode. Also used for the SNMP data freshness check.'
+          valuemap:
+            name: 'Riello output source'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.4.1.0
+                - '0'
+          master_item:
+            key: riello.ups.walk.output
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 2450f095c6094627b75724389e5e4e86
+              expression: 'min(/Riello UPS by SNMP/riello.ups.output.source,5m)=6 and max(/Riello UPS by SNMP/riello.ups.output.source,5m)=6 and count(/Riello UPS by SNMP/riello.ups.output.source,5m)>=3 and count(/Riello UPS by SNMP/riello.ups.output.source,10m:now-5m)>0'
+              name: 'Riello: Booster active for 5 minutes'
+              priority: INFO
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 38822d01a7064880bdbad809ce253933
+              expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+              name: 'Riello: No output power'
+              priority: DISASTER
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 478b460857c146d7a4d26ac0e0158550
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.output.source,15m)=1'
+              name: 'Riello: Output source data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+            - uuid: 1fd1fc52b41542a3a30533945a415764
+              expression: 'min(/Riello UPS by SNMP/riello.ups.output.source,5m)=7 and max(/Riello UPS by SNMP/riello.ups.output.source,5m)=7 and count(/Riello UPS by SNMP/riello.ups.output.source,5m)>=3 and count(/Riello UPS by SNMP/riello.ups.output.source,10m:now-5m)>0'
+              name: 'Riello: Reducer active for 5 minutes'
+              priority: INFO
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: db66b11d1f9a4ae0ac9b25fa855be886
+              expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+              name: 'Riello: Running on battery'
+              priority: AVERAGE
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 80e6281ddb1749f9beb6b761c8f3d922
+              expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=4'
+              name: 'Riello: Running on bypass'
+              priority: AVERAGE
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: scope
+                  value: performance
+            - uuid: 57778b5c2d11444fb13c1731920a3ce5
+              expression: 'min(/Riello UPS by SNMP/riello.ups.output.source,5m)=1 and max(/Riello UPS by SNMP/riello.ups.output.source,5m)=1 and count(/Riello UPS by SNMP/riello.ups.output.source,5m)>=3 and count(/Riello UPS by SNMP/riello.ups.output.source,10m:now-5m)>0'
+              name: 'Riello: Unknown output mode for 5 minutes'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+        - uuid: ca2e9e06f7954457b537f3d6d9ab42a2
+          name: 'Calculate output measurements'
+          type: DEPENDENT
+          key: riello.ups.output.summary
+          history: '0'
+          value_type: TEXT
+          description: 'One output table snapshot per poll. Suppress partial totals and invalid power factors.'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var fields = {}, rows = value.split(/\r?\n/), i, m;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)\s*$/);
+                      if (m) fields[m[1]] = Number(m[2]);
+                  }
+                  function read(id) { return fields['1.3.6.1.4.1.5491.10.1.' + id]; }
+                  
+                  var count = read('4.3.0'), data = {phase: {}}, max = -1, min = 100000;
+                  var watts = 0, va = 0, v, a, w, load, s, factor, okW = true, okVA = true, okLoad = true;
+                  if (!(count >= 1 && count <= 64)) throw 'Invalid output phase count';
+                  for (i = 1; i <= count; i++) {
+                      v = read('4.4.1.2.' + i);
+                      a = read('4.4.1.3.' + i) / 10;
+                      w = read('4.4.1.4.' + i);
+                      load = read('4.4.1.5.' + i);
+                      data.phase['L' + i] = {};
+                      if (load >= 0) { max = Math.max(load, max); min = Math.min(load, min); }
+                      else okLoad = false;
+                      if (w >= 0) watts += w;
+                      else okW = false;
+                      if (!(v >= 0 && a >= 0)) { okVA = false; continue; }
+                      s = Math.round(v * a * 10) / 10;
+                      va += s;
+                      data.phase['L' + i].va = s;
+                      if (s > 0 && s >= Number('{$UPS.PF.MIN.VA}') && w > 0 && w <= s) {
+                          factor = w / s;
+                          data.phase['L' + i].pf = Math.round(factor * 1000) / 1000;
+                      }
+                  }
+                  if (okW) data.watts = watts;
+                  if (okVA) data.va = va;
+                  if (okLoad) { data.peak = max; data.spread = max - min; }
+                  return JSON.stringify(data);
+          master_item:
+            key: riello.ups.walk.output
+          tags:
+            - tag: component
+              value: raw
+        - uuid: a1e0024d0cf94c2eac3e886349070333
+          name: 'Active power utilization'
+          type: CALCULATED
+          key: riello.ups.output.utilization
+          delay: '{$UPS.POLL}'
+          history: 30d
+          value_type: FLOAT
+          units: '%'
+          params: '100*last(//riello.ups.output.power.active)/last(//riello.ups.nominal.power.active)'
+          description: 'Total output watts as a percentage of the rated watts. Requires a valid positive power rating.'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: d7cff22e410148bd967fb4246ba71221
+          name: 'Reference frequency'
+          type: DEPENDENT
+          key: riello.ups.reference.frequency
+          history: 30d
+          value_type: FLOAT
+          trends: '0'
+          units: Hz
+          description: 'Valid nominal output value or {$NOMINAL_FREQUENCY} when missing or outside the supported range.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.14.0
+                - '0'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+            - type: IN_RANGE
+              parameters:
+                - '40'
+                - '70'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '{$NOMINAL_FREQUENCY}'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: d0d0efa2d72e4577a8bf30ecd79d86c8
+          name: 'Reference voltage'
+          type: DEPENDENT
+          key: riello.ups.reference.voltage
+          history: 30d
+          value_type: FLOAT
+          trends: '0'
+          units: V
+          description: 'Valid nominal output value or {$NOMINAL_VOLTAGE} when missing or outside the supported range.'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.1.13.0
+                - '0'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '0'
+            - type: MULTIPLIER
+              parameters:
+                - '1'
+            - type: IN_RANGE
+              parameters:
+                - '1'
+                - '1000'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '{$NOMINAL_VOLTAGE}'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 12h
+          master_item:
+            key: riello.ups.walk.identity
+          tags:
+            - tag: component
+              value: identity
+        - uuid: b885c89bbdb040c2a5f547f89a8f8280
+          name: 'System temperature'
+          type: DEPENDENT
+          key: riello.ups.system.temperature
+          history: 30d
+          value_type: FLOAT
+          units: °C
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.10.1.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.10.1.0
+                - '0'
+            - type: NOT_MATCHES_REGEX
+              parameters:
+                - ^-1$
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: riello.ups.walk.temperature
+          tags:
+            - tag: component
+              value: temperature
+          triggers:
+            - uuid: 979e901c01ca4a5a99bcd57a3e689d62
+              expression: 'nodata(/Riello UPS by SNMP/riello.ups.system.temperature,15m)=1'
+              name: 'Riello: System temperature data missing'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: availability
+                - tag: scope
+                  value: availability
+            - uuid: 9a2a2f8c8d03412db89b9b5113804309
+              expression: 'min(/Riello UPS by SNMP/riello.ups.system.temperature,5m)>{$UPS.SYSTEM.TEMP.CRIT}'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.system.temperature)<={$UPS.SYSTEM.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+              name: 'Riello: System temperature is critical'
+              priority: HIGH
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: temperature
+                - tag: scope
+                  value: performance
+            - uuid: 7ef8a770c9e041b59bb9a4f52340e9d7
+              expression: 'min(/Riello UPS by SNMP/riello.ups.system.temperature,5m)>{$UPS.SYSTEM.TEMP.WARN} and min(/Riello UPS by SNMP/riello.ups.system.temperature,5m)<={$UPS.SYSTEM.TEMP.CRIT}'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.system.temperature)<={$UPS.SYSTEM.TEMP.WARN}-{$UPS.TEMP.HYST} or min(/Riello UPS by SNMP/riello.ups.system.temperature,5m)>{$UPS.SYSTEM.TEMP.CRIT}'
+              name: 'Riello: System temperature is high'
+              priority: WARNING
+              dependencies:
+                - name: 'Riello: System temperature is critical'
+                  expression: 'min(/Riello UPS by SNMP/riello.ups.system.temperature,5m)>{$UPS.SYSTEM.TEMP.CRIT}'
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.system.temperature)<={$UPS.SYSTEM.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: temperature
+                - tag: scope
+                  value: performance
+        - uuid: e951db29f9f04b448963143db789b20e
+          name: 'Self-test details'
+          type: DEPENDENT
+          key: riello.ups.test.detail
+          history: 30d
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.7.4.0. '
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.7.4.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: riello.ups.walk.test
+          tags:
+            - tag: component
+              value: test
+        - uuid: 16d4acc4d2594ec08cd55a5362e959fd
+          name: 'Last self-test result'
+          type: DEPENDENT
+          key: riello.ups.test.status
+          history: 30d
+          trends: '0'
+          description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.7.3.0. Code 0 is treated as unavailable on NetMan 204.'
+          valuemap:
+            name: 'Riello self-test'
+          preprocessing:
+            - type: SNMP_WALK_VALUE
+              parameters:
+                - .1.3.6.1.4.1.5491.10.1.7.3.0
+                - '0'
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: riello.ups.walk.test
+          tags:
+            - tag: component
+              value: test
+          triggers:
+            - uuid: 8f8efac2f3024c97a26827275eb06c7d
+              expression: 'last(/Riello UPS by SNMP/riello.ups.test.status)=3'
+              name: 'Riello: UPS self-test failed'
+              priority: HIGH
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: test
+                - tag: scope
+                  value: health
+            - uuid: 8743c0d2c8884574bb91093405edaa9e
+              expression: 'last(/Riello UPS by SNMP/riello.ups.test.status)=2'
+              name: 'Riello: UPS self-test warning'
+              priority: WARNING
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: test
+                - tag: scope
+                  value: health
+        - uuid: 96e8b41bbf234e509bf3ecda928fd60b
+          name: 'Get active alarms'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.33.1.6,1.3.6.1.4.1.5491.10.1.6]'
+          key: riello.ups.walk.alarms
+          delay: '{$UPS.POLL}'
+          history: '0'
+          value_type: TEXT
+          description: 'Standard UPS-MIB and RIELLOUPS-MIB counters and alarm tables. Each table may be empty.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: bbc88ca4dcfc4533af80c12c4df65495
+          name: 'Get battery data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.2]'
+          key: riello.ups.walk.battery
+          delay: '{$UPS.POLL}'
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw battery data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: f3f57525e3f8400b84b629adfbe3eba2
+          name: 'Get bypass data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.5]'
+          key: riello.ups.walk.bypass
+          delay: '{$UPS.POLL}'
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw bypass data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 67dbcdb15a4c45e99a57bc56c7482699
+          name: 'Get identity data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.1]'
+          key: riello.ups.walk.identity
+          delay: 1h
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw identity data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 89b514f2a09e484391892253dbd3452d
+          name: 'Get input data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.3]'
+          key: riello.ups.walk.input
+          delay: '{$UPS.POLL}'
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw input data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: a6802153b7014382972fc1d9105cb46a
+          name: 'Get output data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.4]'
+          key: riello.ups.walk.output
+          delay: '{$UPS.POLL}'
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw output data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 0b8215f3960a4b04a6343a2cef9b90ae
+          name: 'Get temperature data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.10]'
+          key: riello.ups.walk.temperature
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw temperature data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 9c3e90117de5442cb1f00e93e976f177
+          name: 'Get test data'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.4.1.5491.10.1.7]'
+          key: riello.ups.walk.test
+          delay: 5m
+          history: '0'
+          value_type: TEXT
+          description: 'RIELLOUPS-MIB. Raw test data for dependent items. Not stored.'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 86c299c210ec4608888075658e6bf5fd
+          name: 'SNMP availability'
+          type: INTERNAL
+          key: 'zabbix[host,snmp,available]'
+          delay: 30s
+          history: 7d
+          trends: '0'
+          description: 'SNMP interface availability reported by the Zabbix server or proxy.'
+          valuemap:
+            name: 'Host availability'
+          tags:
+            - tag: component
+              value: availability
+          triggers:
+            - uuid: 3eb89261b0af4f38aa91fbb77a15b0fd
+              expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              name: 'SNMP is unavailable on {HOST.NAME}'
+              priority: AVERAGE
+              description: 'SNMP is not available for polling. Please check device connectivity and SNMP settings.'
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Riello UPS by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+      discovery_rules:
+        - uuid: 0895d5888def48b88b412d190c00e5ff
+          name: 'Bypass phase discovery'
+          type: DEPENDENT
+          key: riello.ups.bypass.discovery
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1d
+          item_prototypes:
+            - uuid: 66b0faa6eb0f4cf3be0d689247ad4db6
+              name: 'Bypass L{#SNMPINDEX} current'
+              type: DEPENDENT
+              key: 'riello.ups.bypass.current[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: A
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.5.3.1.3.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.5.3.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: riello.ups.walk.bypass
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 54ef4f2861004b5eb5dc7b1b203554cf
+              name: 'Bypass L{#SNMPINDEX} active power'
+              type: DEPENDENT
+              key: 'riello.ups.bypass.power.active[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: W
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.5.3.1.4.{#SNMPINDEX}. Some cards report zero watts despite measurable current.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.5.3.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.bypass
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 341c03126ede4757a38c36c6b613c694
+              name: 'Bypass L{#SNMPINDEX} voltage'
+              type: DEPENDENT
+              key: 'riello.ups.bypass.voltage[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: V
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.5.3.1.2.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.5.3.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.bypass
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+              trigger_prototypes:
+                - uuid: 6c99268887d04aec9757bda71599d198
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}],#2)<=1'
+                  name: 'Riello: Bypass L{#SNMPINDEX} voltage lost'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'Riello: Running on battery'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: bypass
+                    - tag: scope
+                      value: performance
+          trigger_prototypes:
+            - uuid: e11d66466fbe4422868bfcb5d3fd32e3
+              expression: 'min(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}],2m)>({$UPS.BYPASS.VOLTAGE}+({$UPS.BYPASS.VOLTAGE}=0)*last(/Riello UPS by SNMP/riello.ups.reference.voltage))*(1+{$UPS.VOLTAGE.TOLERANCE}/100)'
+              name: 'Riello: Bypass L{#SNMPINDEX} voltage is high'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: Bypass L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: scope
+                  value: performance
+            - uuid: 609fe0e93a824e85a2d6b88c2daad74c
+              expression: 'max(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}],2m)<({$UPS.BYPASS.VOLTAGE}+({$UPS.BYPASS.VOLTAGE}=0)*last(/Riello UPS by SNMP/riello.ups.reference.voltage))*(1-{$UPS.VOLTAGE.TOLERANCE}/100) and last(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}])>1'
+              name: 'Riello: Bypass L{#SNMPINDEX} voltage is low'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: Bypass L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.bypass.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: bypass
+                - tag: scope
+                  value: performance
+          graph_prototypes:
+            - uuid: 0f6eab3876f446b897512c2742459352
+              name: 'Riello: Bypass L{#SNMPINDEX} active power'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.bypass.power.active[{#SNMPINDEX}]'
+            - uuid: c61592ab214140ed868c5eb24ffcb011
+              name: 'Riello: Bypass L{#SNMPINDEX} current'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.bypass.current[{#SNMPINDEX}]'
+            - uuid: b83aa1c9176d4bcca5afffbd73111327
+              name: 'Riello: Bypass L{#SNMPINDEX} voltage'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.bypass.voltage[{#SNMPINDEX}]'
+          master_item:
+            key: riello.ups.walk.bypass
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#VOLTAGE}'
+                - .1.3.6.1.4.1.5491.10.1.5.3.1.2
+                - '0'
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value), result = [], i, id;
+                  for (i = 0; i < data.length; i++) {
+                      id = data[i]['{#SNMPINDEX}'];
+                      if (/^[1-9][0-9]*$/.test(id)) result.push({'{#SNMPINDEX}':id});
+                  }
+                  return JSON.stringify(result);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+        - uuid: e175c62731504228add11fad330ce719
+          name: 'Input phase discovery'
+          type: DEPENDENT
+          key: riello.ups.input.discovery
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1d
+          item_prototypes:
+            - uuid: a1d2a237484b4a4c96bd90ac02ab7396
+              name: 'Input L{#SNMPINDEX} current'
+              type: DEPENDENT
+              key: 'riello.ups.input.current[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: A
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.3.1.4.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.3.3.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: riello.ups.walk.input
+              tags:
+                - tag: component
+                  value: input
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 32ce479b7a1f44669f24d2811ef72bd5
+              name: 'Input L{#SNMPINDEX} frequency'
+              type: DEPENDENT
+              key: 'riello.ups.input.frequency[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: Hz
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.3.1.2.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.3.3.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: riello.ups.walk.input
+              tags:
+                - tag: component
+                  value: input
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 3099357ebc2b4355b0245f6c83df2dc7
+              name: 'Input L{#SNMPINDEX} active power'
+              type: DEPENDENT
+              key: 'riello.ups.input.power.active[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: W
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.3.1.5.{#SNMPINDEX}. Some cards report zero watts despite measurable current.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.3.3.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.input
+              tags:
+                - tag: component
+                  value: input
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 16586f6fe7ff4376bca6265abd9571cd
+              name: 'Input L{#SNMPINDEX} voltage'
+              type: DEPENDENT
+              key: 'riello.ups.input.voltage[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: V
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.3.3.1.3.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.3.3.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.input
+              tags:
+                - tag: component
+                  value: input
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+              trigger_prototypes:
+                - uuid: df917703e0d048dc96392268d1f94d93
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}],#2)<=1'
+                  name: 'Riello: Input L{#SNMPINDEX} voltage lost'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'Riello: Running on battery'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: input
+                    - tag: scope
+                      value: performance
+          trigger_prototypes:
+            - uuid: c905482bd97e452d9da8df227c5fc1e5
+              expression: 'min(/Riello UPS by SNMP/riello.ups.input.frequency[{#SNMPINDEX}],2m)>last(/Riello UPS by SNMP/riello.ups.reference.frequency)+{$UPS.FREQUENCY.TOLERANCE} or max(/Riello UPS by SNMP/riello.ups.input.frequency[{#SNMPINDEX}],2m)<last(/Riello UPS by SNMP/riello.ups.reference.frequency)-{$UPS.FREQUENCY.TOLERANCE}'
+              name: 'Riello: Input L{#SNMPINDEX} frequency out of tolerance'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: performance
+            - uuid: 5ffd1e11b2b042a192532f2e27010c76
+              expression: 'min(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}],2m)>({$UPS.INPUT.VOLTAGE}+({$UPS.INPUT.VOLTAGE}=0)*last(/Riello UPS by SNMP/riello.ups.reference.voltage))*(1+{$UPS.VOLTAGE.TOLERANCE}/100)'
+              name: 'Riello: Input L{#SNMPINDEX} voltage is high'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: Input L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: performance
+            - uuid: 7d876f3cf7324880a251d8d8cca00393
+              expression: 'max(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}],2m)<({$UPS.INPUT.VOLTAGE}+({$UPS.INPUT.VOLTAGE}=0)*last(/Riello UPS by SNMP/riello.ups.reference.voltage))*(1-{$UPS.VOLTAGE.TOLERANCE}/100) and last(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}])>1'
+              name: 'Riello: Input L{#SNMPINDEX} voltage is low'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: Input L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.input.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'Riello: Running on battery'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: performance
+          graph_prototypes:
+            - uuid: 10759a4f24b648bcaa87dc600b021729
+              name: 'Riello: Input L{#SNMPINDEX} active power'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.input.power.active[{#SNMPINDEX}]'
+            - uuid: eadfe76a4b08413a88f345105b9df326
+              name: 'Riello: Input L{#SNMPINDEX} current'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.input.current[{#SNMPINDEX}]'
+            - uuid: d66eadec1fcb405c8def80f538e4883f
+              name: 'Riello: Input L{#SNMPINDEX} frequency'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.input.frequency[{#SNMPINDEX}]'
+            - uuid: 4423562b856745fbaa789c8dbebee617
+              name: 'Riello: Input L{#SNMPINDEX} voltage'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.input.voltage[{#SNMPINDEX}]'
+          master_item:
+            key: riello.ups.walk.input
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#VOLTAGE}'
+                - .1.3.6.1.4.1.5491.10.1.3.3.1.3
+                - '0'
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value), result = [], i, id;
+                  for (i = 0; i < data.length; i++) {
+                      id = data[i]['{#SNMPINDEX}'];
+                      if (/^[1-9][0-9]*$/.test(id)) result.push({'{#SNMPINDEX}':id});
+                  }
+                  return JSON.stringify(result);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+        - uuid: 623778bcbcf14c91839258907cae01cf
+          name: 'Output phase discovery'
+          type: DEPENDENT
+          key: riello.ups.output.discovery
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1d
+          item_prototypes:
+            - uuid: 4ad2588c7076483aa39e83e8f617f158
+              name: 'Output L{#SNMPINDEX} peak current'
+              type: DEPENDENT
+              key: 'riello.ups.output.current.peak[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: A
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.4.1.6.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.4.4.1.6.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: riello.ups.walk.output
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: c1b0990b5ba8456fb4b9834b8def106c
+              name: 'Output L{#SNMPINDEX} current'
+              type: DEPENDENT
+              key: 'riello.ups.output.current[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: A
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.4.1.3.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.4.4.1.3.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              master_item:
+                key: riello.ups.walk.output
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 66c86880affa4e2ea19fb54e35276b66
+              name: 'Output L{#SNMPINDEX} load'
+              type: DEPENDENT
+              key: 'riello.ups.output.load[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: '%'
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.4.1.5.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.4.4.1.5.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.output
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+              trigger_prototypes:
+                - uuid: 5956dedb21e9457cb4a5c44787428ebf
+                  expression: 'min(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}],5m)>{$UPS.LOAD.WARN} and not (min(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}],2m)>{$UPS.LOAD.HIGH} or last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT})'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.WARN}-{$UPS.LOAD.HYST} or min(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}],2m)>{$UPS.LOAD.HIGH} or last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                  name: 'Riello: Output L{#SNMPINDEX} high load'
+                  priority: WARNING
+                  dependencies:
+                    - name: 'Riello: No output power'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                    - name: 'Riello: Output L{#SNMPINDEX} overload'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                      recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.CRIT}-{$UPS.LOAD.HYST}'
+                    - name: 'Riello: Output L{#SNMPINDEX} very high load'
+                      expression: 'min(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}],2m)>{$UPS.LOAD.HIGH} and not (last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT})'
+                      recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.HIGH}-{$UPS.LOAD.HYST} or last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: output
+                    - tag: scope
+                      value: performance
+                - uuid: 5f9a8624de63434abfca029b3a7dacec
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.CRIT}-{$UPS.LOAD.HYST}'
+                  name: 'Riello: Output L{#SNMPINDEX} overload'
+                  priority: DISASTER
+                  dependencies:
+                    - name: 'Riello: No output power'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: output
+                    - tag: scope
+                      value: performance
+                - uuid: b4e61624e5234ef3b4a3fa3e34ca3f5e
+                  expression: 'min(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}],2m)>{$UPS.LOAD.HIGH} and not (last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT})'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.HIGH}-{$UPS.LOAD.HYST} or last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                  name: 'Riello: Output L{#SNMPINDEX} very high load'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'Riello: No output power'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                    - name: 'Riello: Output L{#SNMPINDEX} overload'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])>{$UPS.LOAD.CRIT}'
+                      recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.output.load[{#SNMPINDEX}])<={$UPS.LOAD.CRIT}-{$UPS.LOAD.HYST}'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: output
+                    - tag: scope
+                      value: performance
+            - uuid: e87633db98e54cc5ad1a4c8e31bea1e2
+              name: 'Output L{#SNMPINDEX} power factor'
+              type: DEPENDENT
+              key: 'riello.ups.output.pf[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              description: 'Estimated W / VA. Invalid, zero-watt and low-VA samples are discarded. Check the timestamp before using the last value.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.phase.L{#SNMPINDEX}.pf'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.output.summary
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: d4bef9dff75144f2afa7403c0df965de
+              name: 'Output L{#SNMPINDEX} active power'
+              type: DEPENDENT
+              key: 'riello.ups.output.power.active[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: W
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.4.1.4.{#SNMPINDEX}. Some cards report zero watts despite measurable current.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.4.4.1.4.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.output
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: 5970dcbb6ac74cd69e976036131de18b
+              name: 'Output L{#SNMPINDEX} apparent power'
+              type: DEPENDENT
+              key: 'riello.ups.output.power.apparent[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: VA
+              description: 'RMS voltage times RMS current.'
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.phase.L{#SNMPINDEX}.va'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.output.summary
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+            - uuid: b34e5c55ec3b46ddbddafaf6da86910e
+              name: 'Output L{#SNMPINDEX} voltage'
+              type: DEPENDENT
+              key: 'riello.ups.output.voltage[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: V
+              description: 'RIELLOUPS-MIB 1.3.6.1.4.1.5491.10.1.4.4.1.2.{#SNMPINDEX}.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.4.4.1.2.{#SNMPINDEX}'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.output
+              tags:
+                - tag: component
+                  value: output
+                - tag: phase
+                  value: 'L{#SNMPINDEX}'
+              trigger_prototypes:
+                - uuid: 3bc785d403114ecb955e89ee10a2c77a
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}],#2)<=1'
+                  name: 'Riello: Output L{#SNMPINDEX} voltage lost'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'Riello: No output power'
+                      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: output
+                    - tag: scope
+                      value: performance
+          trigger_prototypes:
+            - uuid: 7e515711648349daa4def4cfa20ee858
+              expression: 'min(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}],2m)>last(/Riello UPS by SNMP/riello.ups.reference.voltage)*(1+{$UPS.VOLTAGE.TOLERANCE}/100)'
+              name: 'Riello: Output L{#SNMPINDEX} voltage is high'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: No output power'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                - name: 'Riello: Output L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 389dafd5796c471584ca19f866d88378
+              expression: 'max(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}],2m)<last(/Riello UPS by SNMP/riello.ups.reference.voltage)*(1-{$UPS.VOLTAGE.TOLERANCE}/100) and last(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}])>1'
+              name: 'Riello: Output L{#SNMPINDEX} voltage is low'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Riello: No output power'
+                  expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+                - name: 'Riello: Output L{#SNMPINDEX} voltage lost'
+                  expression: 'max(/Riello UPS by SNMP/riello.ups.output.voltage[{#SNMPINDEX}],#2)<=1'
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+          graph_prototypes:
+            - uuid: f10b23c1c70a49fe8fb96a54a653e14b
+              name: 'Riello: Output L{#SNMPINDEX} active power'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.power.active[{#SNMPINDEX}]'
+            - uuid: f0ad98b2033e4f97a0f35e6208de6482
+              name: 'Riello: Output L{#SNMPINDEX} current'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.current[{#SNMPINDEX}]'
+                - sortorder: '1'
+                  drawtype: BOLD_LINE
+                  color: ED8A27
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.current.peak[{#SNMPINDEX}]'
+            - uuid: 7bc31c71c1ed4d83922b24481971a663
+              name: 'Riello: Output L{#SNMPINDEX} load'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.load[{#SNMPINDEX}]'
+            - uuid: e87167f1e02740feb1801106b51ce611
+              name: 'Riello: Output L{#SNMPINDEX} power factor'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.pf[{#SNMPINDEX}]'
+            - uuid: 8c74860e8ae44751908598ddf1db4ba4
+              name: 'Riello: Output L{#SNMPINDEX} voltage'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.output.voltage[{#SNMPINDEX}]'
+          master_item:
+            key: riello.ups.walk.output
+          preprocessing:
+            - type: SNMP_WALK_TO_JSON
+              parameters:
+                - '{#VOLTAGE}'
+                - .1.3.6.1.4.1.5491.10.1.4.4.1.2
+                - '0'
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value), result = [], i, id;
+                  for (i = 0; i < data.length; i++) {
+                      id = data[i]['{#SNMPINDEX}'];
+                      if (/^[1-9][0-9]*$/.test(id)) result.push({'{#SNMPINDEX}':id});
+                  }
+                  return JSON.stringify(result);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+        - uuid: 194be87655d64f2298352bdf0a18c6a8
+          name: 'Temperature sensor discovery'
+          type: DEPENDENT
+          key: riello.ups.temperature.discovery
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_AFTER
+          enabled_lifetime: 1d
+          item_prototypes:
+            - uuid: 1c655771e47f48e5bd0f35ae08da52b2
+              name: '{#SENSOR} temperature'
+              type: DEPENDENT
+              key: 'riello.ups.temperature[{#SNMPINDEX}]'
+              history: 30d
+              value_type: FLOAT
+              units: °C
+              description: 'Optional RIELLOUPS-MIB sensor. The -1 sentinel and invalid samples are discarded.'
+              preprocessing:
+                - type: SNMP_WALK_VALUE
+                  parameters:
+                    - '.1.3.6.1.4.1.5491.10.1.10.{#SNMPINDEX}.0'
+                    - '0'
+                  error_handler: DISCARD_VALUE
+                - type: NOT_MATCHES_REGEX
+                  parameters:
+                    - ^-1$
+                  error_handler: DISCARD_VALUE
+                - type: IN_RANGE
+                  parameters:
+                    - '-50'
+                    - '200'
+                  error_handler: DISCARD_VALUE
+              master_item:
+                key: riello.ups.walk.temperature
+              tags:
+                - tag: component
+                  value: temperature
+              trigger_prototypes:
+                - uuid: 8685d48bc84543e09ce6ce7c5650e91d
+                  expression: '{#SNMPINDEX}>=6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.BATTERY.TEMP.CRIT}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.BATTERY.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                  name: 'Riello: {#SENSOR} (battery) temperature is critical'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+                - uuid: 6d7c8a3fcc9a4dbbb789190274a70179
+                  expression: '{#SNMPINDEX}>=6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.BATTERY.TEMP.WARN} and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)<={$UPS.BATTERY.TEMP.CRIT}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.BATTERY.TEMP.WARN}-{$UPS.TEMP.HYST} or min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.BATTERY.TEMP.CRIT}'
+                  name: 'Riello: {#SENSOR} (battery) temperature is high'
+                  priority: WARNING
+                  dependencies:
+                    - name: 'Riello: {#SENSOR} (battery) temperature is critical'
+                      expression: '{#SNMPINDEX}>=6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.BATTERY.TEMP.CRIT}'
+                      recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.BATTERY.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+                - uuid: 6b6d4e79d2304d4d9c15cff398a4f6f3
+                  expression: '{#SNMPINDEX}>=6 and max(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)<{$UPS.BATTERY.TEMP.MIN}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])>={$UPS.BATTERY.TEMP.MIN}+{$UPS.TEMP.HYST}'
+                  name: 'Riello: {#SENSOR} (battery) temperature is low'
+                  priority: AVERAGE
+                  dependencies:
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+                - uuid: 01f4c82f261d4e8b857cd59306bc71f7
+                  expression: '{#SNMPINDEX}<6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.POWER.TEMP.CRIT}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.POWER.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                  name: 'Riello: {#SENSOR} (power) temperature is critical'
+                  priority: HIGH
+                  dependencies:
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+                - uuid: 2c0b38d5f37840dba1a1b37d3e9ab2eb
+                  expression: '{#SNMPINDEX}<6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.POWER.TEMP.WARN} and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)<={$UPS.POWER.TEMP.CRIT}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.POWER.TEMP.WARN}-{$UPS.TEMP.HYST} or min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.POWER.TEMP.CRIT}'
+                  name: 'Riello: {#SENSOR} (power) temperature is high'
+                  priority: WARNING
+                  dependencies:
+                    - name: 'Riello: {#SENSOR} (power) temperature is critical'
+                      expression: '{#SNMPINDEX}<6 and min(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],5m)>{$UPS.POWER.TEMP.CRIT}'
+                      recovery_expression: 'last(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}])<={$UPS.POWER.TEMP.CRIT}-{$UPS.TEMP.HYST}'
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+                - uuid: 1b873c54cb5041bda25eea46a7d8ec7f
+                  expression: 'nodata(/Riello UPS by SNMP/riello.ups.temperature[{#SNMPINDEX}],15m)=1'
+                  name: 'Riello: {#SENSOR} temperature unavailable'
+                  priority: WARNING
+                  dependencies:
+                    - name: 'SNMP is unavailable on {HOST.NAME}'
+                      expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+                  tags:
+                    - tag: component
+                      value: temperature
+                    - tag: scope
+                      value: performance
+          graph_prototypes:
+            - uuid: 22da5a5e318d4c0ba7783578de0384c1
+              name: 'Riello: {#SENSOR} temperature'
+              graph_items:
+                - drawtype: BOLD_LINE
+                  color: 147D8A
+                  item:
+                    host: 'Riello UPS by SNMP'
+                    key: 'riello.ups.temperature[{#SNMPINDEX}]'
+          master_item:
+            key: riello.ups.walk.temperature
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var fields = {}, rows = value.split(/\r?\n/), i, m;
+                  for (i = 0; i < rows.length; i++) {
+                      m = rows[i].match(/^\s*\.?([0-9.]+)\s*=\s*(?:[A-Za-z0-9]+:\s*)?(-?\d+)\s*$/);
+                      if (m) fields[m[1]] = Number(m[2]);
+                  }
+                  function read(id) { return fields['1.3.6.1.4.1.5491.10.1.' + id]; }
+                  
+                  var labels = ['','','Power stage 1','Power stage 2','Power stage 3','Charger','Positive battery','Negative battery','External battery'], out = [], v;
+                  for (i = 2; i < labels.length; i++) {
+                      v = read('10.' + i + '.0');
+                      if (v !== undefined && v !== -1 && v >= -50 && v <= 200)
+                          out.push({'{#SNMPINDEX}':String(i),'{#SENSOR}':labels[i],'{#KIND}':i < 6 ? 'power' : 'battery'});
+                  }
+                  return JSON.stringify(out);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+      tags:
+        - tag: class
+          value: power
+        - tag: target
+          value: netman
+        - tag: target
+          value: riello
+      macros:
+        - macro: '{$ICMP_LOSS_WARN}'
+          value: '20'
+          description: 'Packet loss warning threshold in percent.'
+        - macro: '{$ICMP_RESPONSE_TIME_WARN}'
+          value: '0.15'
+          description: 'ICMP response time threshold in seconds.'
+        - macro: '{$NOMINAL_FREQUENCY}'
+          value: '50'
+          description: 'Fallback nominal frequency in Hz.'
+        - macro: '{$NOMINAL_VOLTAGE}'
+          value: '230'
+          description: 'Fallback phase-to-neutral voltage in V if the card does not provide a usable nominal output voltage.'
+        - macro: '{$SNMP.TIMEOUT}'
+          value: 5m
+          description: 'Time without reliable SNMP data before raising a problem. Keep above the polling interval.'
+        - macro: '{$UPS.BATTERY.BRANCH.SCALE}'
+          value: '0.1'
+          description: 'Scale factor for branch voltage readings.'
+        - macro: '{$UPS.BATTERY.IMBALANCE.MAX}'
+          value: '0'
+          description: 'Maximum branch voltage spread as a percentage of the mean magnitude. Zero disables this check.'
+        - macro: '{$UPS.BATTERY.TEMP.CRIT}'
+          value: '45'
+          description: 'Critical battery temperature in degrees Celsius.'
+        - macro: '{$UPS.BATTERY.TEMP.MIN}'
+          value: '15'
+          description: 'Minimum battery temperature in degrees Celsius.'
+        - macro: '{$UPS.BATTERY.TEMP.WARN}'
+          value: '35'
+          description: 'High battery temperature in degrees Celsius.'
+        - macro: '{$UPS.BATTERY.VOLTAGE.MIN.PCT}'
+          value: '0'
+          description: 'Low DC voltage as percent of reported nominal DC voltage. Zero disables this check.'
+        - macro: '{$UPS.BYPASS.VOLTAGE}'
+          value: '0'
+          description: 'Override nominal bypass phase voltage in V. Zero follows output nominal voltage.'
+        - macro: '{$UPS.FREQUENCY.TOLERANCE}'
+          value: '1'
+          description: 'Allowed frequency deviation in Hz.'
+        - macro: '{$UPS.IMBALANCE.MAX}'
+          value: '25'
+          description: 'Maximum spread between output phase loads in percentage points over 5 minutes.'
+        - macro: '{$UPS.IMBALANCE.MIN}'
+          value: '30'
+          description: 'Minimum busiest phase load in percent before checking phase imbalance.'
+        - macro: '{$UPS.INPUT.VOLTAGE}'
+          value: '0'
+          description: 'Override nominal input phase voltage in V. Zero follows output nominal voltage.'
+        - macro: '{$UPS.LOAD.CRIT}'
+          value: '100'
+          description: 'Overload threshold in percent. Values strictly above it trigger immediately.'
+        - macro: '{$UPS.LOAD.HIGH}'
+          value: '90'
+          description: 'High phase load threshold in percent, sustained for 2 minutes.'
+        - macro: '{$UPS.LOAD.HYST}'
+          value: '3'
+          description: 'Recovery margin for load thresholds in percentage points.'
+        - macro: '{$UPS.LOAD.WARN}'
+          value: '80'
+          description: 'Phase load warning threshold in percent, sustained for 5 minutes. Dashboard colors follow defaults.'
+        - macro: '{$UPS.PF.MIN.VA}'
+          value: '10'
+          description: 'Minimum apparent power in VA for a phase power factor estimate. Zero watt samples are excluded.'
+        - macro: '{$UPS.POLL}'
+          value: 1m
+          description: 'Polling interval for battery, power and alarm data. Default trigger windows assume 1min.'
+        - macro: '{$UPS.POWER.TEMP.CRIT}'
+          value: '75'
+          description: 'Critical power stage or charger temperature in degrees Celsius. Validate per model.'
+        - macro: '{$UPS.POWER.TEMP.WARN}'
+          value: '65'
+          description: 'Power stage or charger temperature warning in degrees Celsius. Validate per model.'
+        - macro: '{$UPS.RUNTIME.CRIT}'
+          value: '5'
+          description: 'Critical runtime on battery, in minutes.'
+        - macro: '{$UPS.RUNTIME.WARN}'
+          value: '15'
+          description: 'Low runtime on battery, in minutes.'
+        - macro: '{$UPS.SYSTEM.TEMP.CRIT}'
+          value: '55'
+          description: 'Critical system temperature in degrees Celsius.'
+        - macro: '{$UPS.SYSTEM.TEMP.WARN}'
+          value: '45'
+          description: 'System temperature warning in degrees Celsius.'
+        - macro: '{$UPS.TEMP.HYST}'
+          value: '2'
+          description: 'Temperature recovery margin in degrees Celsius.'
+        - macro: '{$UPS.VOLTAGE.TOLERANCE}'
+          value: '10'
+          description: 'Allowed voltage deviation from reference in percent.'
+      dashboards:
+        - uuid: 97bb8ab4bb5a42639103f8b8bac0960a
+          name: Overview
+          pages:
+            - name: Overview
+              widgets:
+                - type: item
+                  name: 'UPS manufacturer'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.manufacturer
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Management card'
+                  'y': '3'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.card.model
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Battery charge'
+                  'y': '6'
+                  width: '10'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.battery.charge
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Nominal active power'
+                  'y': '9'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.nominal.power.active
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: svggraph
+                  name: 'Battery charge'
+                  'y': '12'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '2'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Battery charge'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: STRING
+                      name: lefty_max
+                      value: '100'
+                    - type: STRING
+                      name: lefty_min
+                      value: '0'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: LWTJV
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: Temperatures
+                  'y': '18'
+                  width: '72'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '2'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: '* temperature'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '10'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: IWZUT
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: item
+                  name: 'Remaining runtime'
+                  x: '10'
+                  'y': '6'
+                  width: '10'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.battery.runtime
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'UPS part number'
+                  x: '18'
+                  width: '22'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.model
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Management card firmware'
+                  x: '18'
+                  'y': '3'
+                  width: '22'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.card.firmware
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Total active power'
+                  x: '18'
+                  'y': '9'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.output.power.active
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Battery status'
+                  x: '20'
+                  'y': '6'
+                  width: '14'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.battery.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 8191A7
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: FFB020
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Output source'
+                  x: '34'
+                  'y': '6'
+                  width: '14'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.output.source
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 8191A7
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F97316
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.4.color
+                      value: FFB020
+                    - type: STRING
+                      name: thresholds.4.threshold
+                      value: '5'
+                    - type: STRING
+                      name: thresholds.5.color
+                      value: 8191A7
+                    - type: STRING
+                      name: thresholds.5.threshold
+                      value: '6'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Total apparent power'
+                  x: '36'
+                  'y': '9'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.output.power.apparent
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: svggraph
+                  name: 'Remaining runtime'
+                  x: '36'
+                  'y': '12'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '11'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Remaining runtime'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: QPMTY
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: item
+                  name: 'UPS firmware'
+                  x: '40'
+                  width: '20'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.firmware
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Management card uptime'
+                  x: '40'
+                  'y': '3'
+                  width: '20'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.card.uptime
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: show.1
+                      value: '4'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Highest phase load'
+                  x: '48'
+                  'y': '6'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.output.load.max
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: FFB020
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '80'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F97316
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '90'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '100'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Active power utilization'
+                  x: '54'
+                  'y': '9'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '1'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.output.utilization
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+                - type: item
+                  name: 'Availability (ICMP)'
+                  x: '60'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: icmpping
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: show.1
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Availability (SNMP)'
+                  x: '60'
+                  'y': '3'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: 'zabbix[host,snmp,available]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: 8191A7
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Alarms
+                  x: '60'
+                  'y': '6'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Riello UPS by SNMP'
+                        key: riello.ups.alarms.count
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: show.1
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '35'
+            - name: Metrics
+              widgets:
+                - type: svggraph
+                  name: 'Input and bypass voltages'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '3'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Input L* voltage'
+                    - type: STRING
+                      name: ds.0.items.1
+                      value: 'Bypass L* voltage'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Input L1 voltage'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Input L2 voltage'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Input L3 voltage'
+                    - type: STRING
+                      name: or.3.color
+                      value: E45959
+                    - type: STRING
+                      name: or.3.items.0
+                      value: 'Bypass L1 voltage'
+                    - type: INTEGER
+                      name: or.3.transparency
+                      value: '7'
+                    - type: INTEGER
+                      name: or.3.width
+                      value: '1'
+                    - type: STRING
+                      name: or.4.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.4.items.0
+                      value: 'Bypass L2 voltage'
+                    - type: INTEGER
+                      name: or.4.transparency
+                      value: '7'
+                    - type: INTEGER
+                      name: or.4.width
+                      value: '1'
+                    - type: STRING
+                      name: or.5.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.5.items.0
+                      value: 'Bypass L3 voltage'
+                    - type: INTEGER
+                      name: or.5.transparency
+                      value: '7'
+                    - type: INTEGER
+                      name: or.5.width
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: RIOBC
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Battery voltages'
+                  'y': '7'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '3'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Battery voltage'
+                    - type: STRING
+                      name: ds.0.items.1
+                      value: '* branch voltage'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: RIOBM
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Input currents'
+                  'y': '14'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '10'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Input L* current'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Input L1 current'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Input L2 current'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Input L3 current'
+                    - type: STRING
+                      name: reference
+                      value: RIOBE
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output active power'
+                  'y': '21'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '11'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* active power'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 active power'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 active power'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 active power'
+                    - type: STRING
+                      name: reference
+                      value: RIOBG
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output load by phase'
+                  'y': '28'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* load'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 load'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 load'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 load'
+                    - type: STRING
+                      name: reference
+                      value: NIEND
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output power factor'
+                  'y': '35'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* power factor'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 power factor'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 power factor'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 power factor'
+                    - type: STRING
+                      name: reference
+                      value: RIPFA
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output voltages'
+                  x: '36'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* voltage'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 voltage'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 voltage'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 voltage'
+                    - type: STRING
+                      name: reference
+                      value: RIOBD
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Battery currents'
+                  x: '36'
+                  'y': '7'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Battery current'
+                    - type: STRING
+                      name: ds.0.items.1
+                      value: '* branch current'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: RIOBN
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output currents'
+                  x: '36'
+                  'y': '14'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '2'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* current'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 current'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 current'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 current'
+                    - type: STRING
+                      name: or.3.color
+                      value: E45959
+                    - type: STRING
+                      name: or.3.items.0
+                      value: 'Output L1 peak current'
+                    - type: INTEGER
+                      name: or.3.pointsize
+                      value: '2'
+                    - type: INTEGER
+                      name: or.3.type
+                      value: '1'
+                    - type: STRING
+                      name: or.4.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.4.items.0
+                      value: 'Output L2 peak current'
+                    - type: INTEGER
+                      name: or.4.pointsize
+                      value: '2'
+                    - type: INTEGER
+                      name: or.4.type
+                      value: '1'
+                    - type: STRING
+                      name: or.5.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.5.items.0
+                      value: 'Output L3 peak current'
+                    - type: INTEGER
+                      name: or.5.pointsize
+                      value: '2'
+                    - type: INTEGER
+                      name: or.5.type
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: RIOBF
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output apparent power'
+                  x: '36'
+                  'y': '21'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '3'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output L* apparent power'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Output L1 apparent power'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Output L2 apparent power'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Output L3 apparent power'
+                    - type: STRING
+                      name: reference
+                      value: RIOBH
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: Frequencies
+                  x: '36'
+                  'y': '28'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '11'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Input L* frequency'
+                    - type: STRING
+                      name: ds.0.items.1
+                      value: 'Output frequency'
+                    - type: STRING
+                      name: ds.0.items.2
+                      value: 'Bypass frequency'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: or.0.color
+                      value: E45959
+                    - type: STRING
+                      name: or.0.items.0
+                      value: 'Input L1 frequency'
+                    - type: STRING
+                      name: or.1.color
+                      value: F0C419
+                    - type: STRING
+                      name: or.1.items.0
+                      value: 'Input L2 frequency'
+                    - type: STRING
+                      name: or.2.color
+                      value: 3498DB
+                    - type: STRING
+                      name: or.2.items.0
+                      value: 'Input L3 frequency'
+                    - type: STRING
+                      name: or.3.color
+                      value: 1ABC9C
+                    - type: STRING
+                      name: or.3.items.0
+                      value: 'Output frequency'
+                    - type: STRING
+                      name: or.4.color
+                      value: B386F7
+                    - type: STRING
+                      name: or.4.items.0
+                      value: 'Bypass frequency'
+                    - type: STRING
+                      name: reference
+                      value: RIOBB
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output phase load spread'
+                  x: '36'
+                  'y': '35'
+                  width: '36'
+                  height: '7'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: INTEGER
+                      name: ds.0.color_palette
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output phase load spread'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '8'
+                    - type: INTEGER
+                      name: legend_lines_mode
+                      value: '1'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: RILSP
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+      valuemaps:
+        - uuid: 92c3bc29326d441cbdf3b1dfb9aced7c
+          name: 'Host availability'
+          mappings:
+            - value: '0'
+              newvalue: Unavailable
+            - value: '1'
+              newvalue: Available
+            - value: '2'
+              newvalue: Unknown
+        - uuid: 064bdf79345e43c191bb5f1d91a14e3e
+          name: 'Riello battery status'
+          mappings:
+            - value: '1'
+              newvalue: Unknown
+            - value: '2'
+              newvalue: Normal
+            - value: '3'
+              newvalue: Low
+            - value: '4'
+              newvalue: Depleted
+        - uuid: 6186b4ccfd774f91a3a9f553e527a96f
+          name: 'Riello charging flag'
+          mappings:
+            - value: '0'
+              newvalue: 'Discharging / Idle'
+            - value: '1'
+              newvalue: Charging
+        - uuid: 66026714698c4a15a1a96996eb4b6179
+          name: 'Riello output source'
+          mappings:
+            - value: '1'
+              newvalue: Other
+            - value: '2'
+              newvalue: 'No output'
+            - value: '3'
+              newvalue: Normal
+            - value: '4'
+              newvalue: Bypass
+            - value: '5'
+              newvalue: Battery
+            - value: '6'
+              newvalue: Booster
+            - value: '7'
+              newvalue: Reducer
+        - uuid: 594b315fd872485e8c4c3922b3bf5070
+          name: 'Riello self-test'
+          mappings:
+            - value: '0'
+              newvalue: Unavailable
+            - value: '1'
+              newvalue: Passed
+            - value: '2'
+              newvalue: Warning
+            - value: '3'
+              newvalue: Failed
+            - value: '4'
+              newvalue: Aborted
+            - value: '5'
+              newvalue: 'In progress'
+            - value: '6'
+              newvalue: 'Not initiated'
+        - uuid: 205605b90ee74067be3c7f983d515c0a
+          name: 'Service state'
+          mappings:
+            - value: '0'
+              newvalue: Down
+            - value: '1'
+              newvalue: Up
+  triggers:
+    - uuid: a615a708ef834e70a4cdce67b54f4324
+      expression: 'last(/Riello UPS by SNMP/riello.ups.alarms.count)>0 and not (last(/Riello UPS by SNMP/riello.ups.alarms.text)="On battery" and last(/Riello UPS by SNMP/riello.ups.output.source)=5) and not (last(/Riello UPS by SNMP/riello.ups.alarms.text)="On bypass" and last(/Riello UPS by SNMP/riello.ups.output.source)=4) and last(/Riello UPS by SNMP/riello.ups.alarms.text)<>"Test in progress"'
+      name: 'Riello: Active UPS alarms'
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: HIGH
+      description: 'Decoded descriptors or counter-only fallback. Dedicated source triggers cover isolated on-battery and bypass notifications. An isolated running test is informational.'
+      dependencies:
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: alarms
+        - tag: scope
+          value: health
+    - uuid: ba2d88b36fa14e9983d92116c6c90187
+      expression: '{$UPS.BATTERY.VOLTAGE.MIN.PCT}>0 and last(/Riello UPS by SNMP/riello.ups.nominal.battery.voltage)>0 and max(/Riello UPS by SNMP/riello.ups.battery.voltage,2m)<last(/Riello UPS by SNMP/riello.ups.nominal.battery.voltage)*{$UPS.BATTERY.VOLTAGE.MIN.PCT}/100'
+      name: 'Riello: Battery DC voltage below configured limit'
+      priority: HIGH
+      dependencies:
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: battery
+        - tag: scope
+          value: health
+    - uuid: aa631c2bd81c40b295bb917e5f222984
+      expression: 'min(/Riello UPS by SNMP/riello.ups.bypass.frequency,2m)>last(/Riello UPS by SNMP/riello.ups.reference.frequency)+{$UPS.FREQUENCY.TOLERANCE} or max(/Riello UPS by SNMP/riello.ups.bypass.frequency,2m)<last(/Riello UPS by SNMP/riello.ups.reference.frequency)-{$UPS.FREQUENCY.TOLERANCE}'
+      name: 'Riello: Bypass frequency out of tolerance'
+      priority: AVERAGE
+      dependencies:
+        - name: 'Riello: Running on battery'
+          expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5'
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: bypass
+        - tag: scope
+          value: performance
+    - uuid: 409a769d5c80471f9e7dede32e32a590
+      expression: 'min(/Riello UPS by SNMP/riello.ups.output.frequency,2m)>last(/Riello UPS by SNMP/riello.ups.reference.frequency)+{$UPS.FREQUENCY.TOLERANCE} or max(/Riello UPS by SNMP/riello.ups.output.frequency,2m)<last(/Riello UPS by SNMP/riello.ups.reference.frequency)-{$UPS.FREQUENCY.TOLERANCE}'
+      name: 'Riello: Output frequency out of tolerance'
+      priority: AVERAGE
+      dependencies:
+        - name: 'Riello: No output power'
+          expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: output
+        - tag: scope
+          value: performance
+    - uuid: 10e49859624e435d8a1a09cc056155ac
+      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5 and last(/Riello UPS by SNMP/riello.ups.battery.runtime)<={$UPS.RUNTIME.CRIT}'
+      name: 'Riello: Remaining runtime at or below {$UPS.RUNTIME.CRIT} min'
+      priority: DISASTER
+      dependencies:
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: battery
+        - tag: scope
+          value: health
+    - uuid: 8622c0aaf82b4b199632cbe19ae5b07a
+      expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=5 and last(/Riello UPS by SNMP/riello.ups.battery.runtime)<={$UPS.RUNTIME.WARN} and last(/Riello UPS by SNMP/riello.ups.battery.runtime)>{$UPS.RUNTIME.CRIT}'
+      name: 'Riello: Remaining runtime at or below {$UPS.RUNTIME.WARN} min'
+      priority: HIGH
+      dependencies:
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: battery
+        - tag: scope
+          value: health
+    - uuid: af4f4ccb90b14b04b398915475ec5cc9
+      expression: 'last(/Riello UPS by SNMP/riello.ups.output.lines)>1 and min(/Riello UPS by SNMP/riello.ups.output.load.max,5m)>={$UPS.IMBALANCE.MIN} and min(/Riello UPS by SNMP/riello.ups.output.load.spread,5m)>{$UPS.IMBALANCE.MAX}'
+      name: 'Riello: Uneven output phase loading'
+      priority: WARNING
+      dependencies:
+        - name: 'Riello: No output power'
+          expression: 'last(/Riello UPS by SNMP/riello.ups.output.source)=2'
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Riello UPS by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: output
+        - tag: scope
+          value: performance
+  graphs:
+    - uuid: 5d8979e6f0324bc28286a8ca4281216a
+      name: 'Riello: Battery charge'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.charge
+    - uuid: 5d1cc1f54cde458596267a70e0fbf26c
+      name: 'Riello: Battery currents'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.current
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.positive.current
+        - sortorder: '2'
+          drawtype: BOLD_LINE
+          color: 6356B8
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.negative.current
+    - uuid: abeb6f111df5436fa8d9a430855a370f
+      name: 'Riello: Battery voltages'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.voltage
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.positive.voltage
+        - sortorder: '2'
+          drawtype: BOLD_LINE
+          color: 6356B8
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.negative.voltage
+    - uuid: 2209ad994ee145d997013a396f2488ac
+      name: 'Riello: Output and bypass frequencies'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.output.frequency
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.bypass.frequency
+    - uuid: da5ca21cbc76482fb848b2c8666a7465
+      name: 'Riello: Output power'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.output.power.active
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.output.power.apparent
+    - uuid: 857641a890ba46689290146a3bad9b9b
+      name: 'Riello: Output utilization'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.output.load.max
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.output.utilization
+    - uuid: 9eb59994e9ae4a0aabe65c5c0a171284
+      name: 'Riello: Remaining runtime'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.runtime
+    - uuid: 33209dc66db141cbb19bdb12007bc02a
+      name: 'Riello: System and battery temperatures'
+      graph_items:
+        - drawtype: BOLD_LINE
+          color: 147D8A
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.system.temperature
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: ED8A27
+          item:
+            host: 'Riello UPS by SNMP'
+            key: riello.ups.battery.temperature
