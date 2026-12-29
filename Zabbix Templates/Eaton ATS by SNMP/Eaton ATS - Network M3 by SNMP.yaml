@@ -1,0 +1,3550 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 45cb0846e7fe49f79c02ff0888969cf6
+      name: Templates/Power
+  templates:
+    - uuid: 2a2f2f369d6143869f334dfd296adbef
+      template: 'Eaton ATS - Network M3 by SNMP'
+      name: 'Eaton ATS - Network M3 by SNMP'
+      description: |
+        Template for Eaton ATS equipped with a Network-M3 network card.
+        This template uses the following MIBs:
+        - SNMPv2-MIB
+        - EATON-ATS2-MIB
+        - XUPS-MIB
+        - EATON-SENSOR-MIB
+      vendor:
+        name: E-MSN
+        version: 7.4-2
+      groups:
+        - name: Templates/Power
+      items:
+        - uuid: a833674a533242d79717f75fc5c47c3e
+          name: 'ATS: Upper voltage threshold'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.11.0
+          key: ats.config.brownout_high
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigBrownoutHigh'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: 66a716fff80f469e8a4485014bc98cce
+          name: 'ATS: Lower voltage threshold'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.9.0
+          key: ats.config.brownout_low
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigBrownoutLow'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: 2d0bebc249a2401b95303818b9a00dd2
+          name: 'ATS: Derated lower voltage threshold'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.10.0
+          key: ats.config.brownout_low_derated
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigBrownoutLowDerated'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: 9fbf0f204fd54834ba5208c3977dd5b0
+          name: 'ATS: Voltage hysteresis'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.12.0
+          key: ats.config.hysteresis
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigHysteresisVoltage'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: f7bffe385b584fe4b58a88511b659dd6
+          name: 'ATS: Nominal input frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.3.0
+          key: ats.config.input_frequency
+          delay: 1h
+          history: 90d
+          units: Hz
+          description: 'EATON-ATS2-MIB::ats2ConfigInputFrequencyRating'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: b3f3b8462375413ebf4568df9b8239a1
+          name: 'ATS: Nominal input voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.2.0
+          key: ats.config.input_voltage
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigInputVoltageRating'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: da2259411034470ebf97e109dbbe1850
+          name: 'ATS: Configured output voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.4.0
+          key: ats.config.output_voltage
+          delay: 1h
+          history: 90d
+          units: V
+          description: 'EATON-ATS2-MIB::ats2ConfigOutputVoltage'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: bfdd3943266e4017bdd57bdd71609b99
+          name: 'ATS: Preferred source'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.5.0
+          key: ats.config.preferred
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2ConfigPreferred'
+          valuemap:
+            name: 'Eaton ATS Preferred source'
+          tags:
+            - tag: component
+              value: configuration
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 65d2e82968dd4a938209c49aea85d484
+              expression: 'change(/Eaton ATS - Network M3 by SNMP/ats.config.preferred)<>0'
+              name: 'ATS: Preferred source changed'
+              opdata: 'Preferred: {ITEM.LASTVALUE1}'
+              priority: INFO
+              description: 'The configured preferred input changed. Check planned maintenance.'
+              tags:
+                - tag: component
+                  value: configuration
+                - tag: scope
+                  value: notice
+        - uuid: b1c63db7738f484b8a3fca6e325e9a97
+          name: 'ATS: Device clock'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.1.1.0
+          key: ats.config.rtc
+          delay: 5m
+          history: 90d
+          units: unixtime
+          description: 'EATON-ATS2-MIB::ats2ConfigTimeRTC'
+          tags:
+            - tag: component
+              value: configuration
+        - uuid: 95c4501236704d86bd3391ab259e9654
+          name: 'ATS: Blackout sensitivity'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.6.0
+          key: ats.config.sensitivity
+          delay: 1h
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2ConfigSensitivity'
+          valuemap:
+            name: 'Eaton ATS Sensitivity'
+          tags:
+            - tag: component
+              value: configuration
+            - tag: scope
+              value: status
+        - uuid: 472302fc429c478ca8412d398f46e249
+          name: 'ATS: Transfer mode'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.4.7.0
+          key: ats.config.transfer_mode
+          delay: 1h
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2ConfigTransferMode'
+          valuemap:
+            name: 'Eaton ATS Transfer mode'
+          tags:
+            - tag: component
+              value: configuration
+            - tag: scope
+              value: status
+        - uuid: 2d2d4fbf66274ca597290be5e1fe77f7
+          name: 'ATS: Network M3 firmware version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.7.0
+          key: ats.ident.agent_version
+          delay: 1h
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentAgentVersion'
+          tags:
+            - tag: component
+              value: inventory
+          triggers:
+            - uuid: 652197f27ac3474fb13bdc220b25d493
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.ident.agent_version)<>last(/Eaton ATS - Network M3 by SNMP/ats.ident.agent_version,#2) and length(last(/Eaton ATS - Network M3 by SNMP/ats.ident.agent_version))>0'
+              name: 'ATS: Network M3 firmware version changed'
+              opdata: 'Current: {ITEM.LASTVALUE1}'
+              priority: INFO
+              description: 'Check the change against the equipment inventory and maintenance log.'
+              tags:
+                - tag: component
+                  value: inventory
+                - tag: scope
+                  value: notice
+        - uuid: 0b0b089e89c1447aa986d7fed9224f17
+          name: 'ATS: Firmware version'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.3.0
+          key: ats.ident.firmware
+          delay: 1h
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentFWVersion'
+          inventory_link: SOFTWARE
+          tags:
+            - tag: component
+              value: inventory
+          triggers:
+            - uuid: f567d3e9903f46e3bf055153d03787f4
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.ident.firmware)<>last(/Eaton ATS - Network M3 by SNMP/ats.ident.firmware,#2) and length(last(/Eaton ATS - Network M3 by SNMP/ats.ident.firmware))>0'
+              name: 'ATS: Firmware version changed'
+              opdata: 'Current: {ITEM.LASTVALUE1}'
+              priority: INFO
+              description: 'Check the change against the equipment inventory and maintenance log.'
+              tags:
+                - tag: component
+                  value: inventory
+                - tag: scope
+                  value: notice
+        - uuid: f4c44cf414224897a90b50890f856724
+          name: 'ATS: Manufacturer'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.1.0
+          key: ats.ident.manufacturer
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentManufacturer'
+          inventory_link: VENDOR
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: d3ba197f9906426a95437209b73c7f20
+          name: 'ATS: Model'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.2.0
+          key: ats.ident.model
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentModel'
+          inventory_link: MODEL
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: ab24704fcbc343a188dd743e743e523d
+          name: 'ATS: Part number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.6.0
+          key: ats.ident.part
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentPartNumber'
+          inventory_link: HARDWARE
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: eededb9c09664346a12469e0816940d0
+          name: 'ATS: Firmware release date'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.4.0
+          key: ats.ident.release
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentRelease'
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: f952dc79d5094c0abded99059e01c944
+          name: 'ATS: Serial number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.1.5.0
+          key: ats.ident.serial
+          delay: 1h
+          history: 90d
+          value_type: CHAR
+          description: 'EATON-ATS2-MIB::ats2IdentSerialNumber'
+          inventory_link: SERIALNO_A
+          tags:
+            - tag: component
+              value: inventory
+          triggers:
+            - uuid: 6650aeb4b29b48c9b6b719ea7ef11e1a
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.ident.serial)<>last(/Eaton ATS - Network M3 by SNMP/ats.ident.serial,#2) and length(last(/Eaton ATS - Network M3 by SNMP/ats.ident.serial))>0'
+              name: 'ATS: Serial number changed'
+              opdata: 'Current: {ITEM.LASTVALUE1}'
+              priority: INFO
+              description: 'Check the change against the equipment inventory and maintenance log.'
+              tags:
+                - tag: component
+                  value: inventory
+                - tag: scope
+                  value: notice
+        - uuid: f31323a264b34c06b3525bdc6490ee08
+          name: 'Sources: Phase difference'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.1.1.0
+          key: ats.input.dephasing
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: °
+          description: 'EATON-ATS2-MIB::ats2InputDephasing'
+          tags:
+            - tag: component
+              value: input
+        - uuid: 5ccc33c128c349368cb1ac0b342a8ee7
+          name: 'Source 1: Frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.2.1.3.1
+          key: 'ats.input.frequency[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: Hz
+          description: 'EATON-ATS2-MIB::ats2InputFrequency'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+            - tag: source
+              value: '1'
+        - uuid: 635432b397584864bcd93d1d00dd3f39
+          name: 'Source 2: Frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.2.1.3.2
+          key: 'ats.input.frequency[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: Hz
+          description: 'EATON-ATS2-MIB::ats2InputFrequency'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+            - tag: source
+              value: '2'
+        - uuid: 498b4b4256a5477fb8394f0bb228a7b3
+          name: 'Source 1: Frequency status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.2.1
+          key: 'ats.input.frequency_status[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusFrequency'
+          valuemap:
+            name: 'Eaton ATS Frequency status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '1'
+        - uuid: 2c1074b679b94450b5c0728a705ad6fd
+          name: 'Source 2: Frequency status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.2.2
+          key: 'ats.input.frequency_status[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusFrequency'
+          valuemap:
+            name: 'Eaton ATS Frequency status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '2'
+        - uuid: c7dc715821ee4df98e3539a26dca1e85
+          name: 'Source 1: Internal fault'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.4.1
+          key: 'ats.input.internal_failure[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusInternalFailure'
+          valuemap:
+            name: 'Eaton ATS Internal fault'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '1'
+          triggers:
+            - uuid: 0262593dc7234dddaf6afb5a00b1cd9e
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[1])=2'
+              name: 'Source 1: Internal fault'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The switch reports an internal fault on this input.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: status
+                - tag: source
+                  value: '1'
+        - uuid: 4b77d86901fc42deab9003ec3ca54a3e
+          name: 'Source 2: Internal fault'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.4.2
+          key: 'ats.input.internal_failure[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusInternalFailure'
+          valuemap:
+            name: 'Eaton ATS Internal fault'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '2'
+          triggers:
+            - uuid: 07ae554e3a63417d9245df83a7cfb9c4
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[2])=2'
+              name: 'Source 2: Internal fault'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The switch reports an internal fault on this input.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: status
+                - tag: source
+                  value: '2'
+        - uuid: ff77f44c648d450a83d23ce1c871c155
+          name: 'Source 1: Power quality'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.3.1
+          key: 'ats.input.quality[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusGood'
+          valuemap:
+            name: 'Eaton ATS Source quality'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '1'
+        - uuid: b92eb200125f4845949b46620008ee7f
+          name: 'Source 2: Power quality'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.3.2
+          key: 'ats.input.quality[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusGood'
+          valuemap:
+            name: 'Eaton ATS Source quality'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '2'
+        - uuid: 93dde8d8d2eb4cc19bd5bafdfdaf01ae
+          name: 'Sources: Synchronization'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.1.1.0
+          key: ats.input.sync
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusDephasing'
+          valuemap:
+            name: 'Eaton ATS Phase status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: c2e394e190344fd68e3acc0d29ef4ab8
+              expression: 'count(/Eaton ATS - Network M3 by SNMP/ats.input.sync,#3,"eq",2)=3 and {$ATS.DEPHASING.ENABLED}=1'
+              name: 'Sources: Phase difference out of range'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The ATS reports loss of synchronization in three consecutive polls. The acceptable phase difference is defined by the device.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+                - name: 'Output: Load is not powered'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+                - name: 'Source 1: Internal fault'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[1])=2'
+                - name: 'Source 1: Supply missing or out of range'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=1'
+                - name: 'Source 2: Internal fault'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[2])=2'
+                - name: 'Source 2: Supply missing or out of range'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=1'
+              tags:
+                - tag: component
+                  value: input
+                - tag: scope
+                  value: performance
+        - uuid: c042ab78ffa14cf2bacac4104fdc32cb
+          name: 'Source 1: Relay status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.6.1
+          key: 'ats.input.used[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusUsed'
+          valuemap:
+            name: 'Eaton ATS Relay status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '1'
+        - uuid: 2aaea40de26c49cd991b812a371f9ad9
+          name: 'Source 2: Relay status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.6.2
+          key: 'ats.input.used[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusUsed'
+          valuemap:
+            name: 'Eaton ATS Relay status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '2'
+        - uuid: 130eee211c874134809ad536101af8cd
+          name: 'Source 1: Voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.2.1.2.1
+          key: 'ats.input.voltage[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: V
+          description: 'EATON-ATS2-MIB::ats2InputVoltage'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+            - tag: source
+              value: '1'
+        - uuid: f297a458857d4fbebce8bfb0d7051961
+          name: 'Source 2: Voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.2.1.2.2
+          key: 'ats.input.voltage[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: V
+          description: 'EATON-ATS2-MIB::ats2InputVoltage'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: input
+            - tag: source
+              value: '2'
+        - uuid: 32c7110e04464b4a88c235c622a6f073
+          name: 'Source 1: Voltage status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.5.1
+          key: 'ats.input.voltage_status[1]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusVoltage'
+          valuemap:
+            name: 'Eaton ATS Voltage status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '1'
+        - uuid: 16c656715b4248b08db604917b85de11
+          name: 'Source 2: Voltage status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.2.1.5.2
+          key: 'ats.input.voltage_status[2]'
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2InputStatusVoltage'
+          valuemap:
+            name: 'Eaton ATS Voltage status'
+          tags:
+            - tag: component
+              value: input
+            - tag: scope
+              value: status
+            - tag: source
+              value: '2'
+        - uuid: 692729e76fdc446a93d1f442cc7c7d90
+          name: 'ATS: Operating mode and active source'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.4.0
+          key: ats.operation_mode
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2OperationMode. Modes 4 and 5 identify the source supplying the load. Other modes describe the switch itself.'
+          valuemap:
+            name: 'Eaton ATS Operation mode'
+          tags:
+            - tag: component
+              value: transfer
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: b6b9bddf67354939a5827d99e4ae538f
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode)=7 or last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode)=6'
+              name: 'ATS: Fault or safe mode'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The ATS is in fault or safe mode. Check the front panel and event log.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: transfer
+                - tag: scope
+                  value: status
+            - uuid: 2996b3e2b4d44a6aad087fa6f612c868
+              expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode)=4 and last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,#2)=5) or (last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode)=5 and last(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,#2)=4)'
+              name: 'ATS: Load transferred between sources'
+              opdata: 'Supplying load: {ITEM.LASTVALUE1}'
+              priority: INFO
+              description: 'A direct change between Source 1 and Source 2 was sampled. The event clears at the next stable sample. Short transfers between polls require traps.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: transfer
+                - tag: scope
+                  value: notice
+            - uuid: 00c8d8b44bc745efac4b37f0fda65574
+              expression: 'count(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,#3,"le",3)=3'
+              name: 'ATS: Stuck in initialization, diagnostics or off mode'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'Three successive samples show neither input operating normally. Check maintenance activity.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+                - name: 'Output: Load is not powered'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+              tags:
+                - tag: component
+                  value: transfer
+                - tag: scope
+                  value: status
+        - uuid: 0ee46da32c5b4c028d6094671b03c30a
+          name: 'Output: Apparent power'
+          type: CALCULATED
+          key: ats.output.apparent_power
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: VA
+          params: 'last(//ats.output.voltage)*last(//ats.output.current)'
+          description: 'Estimated single-phase apparent power in VA from the last output voltage and current readings. These readings may be from different polls.'
+          tags:
+            - tag: component
+              value: output
+        - uuid: b8308c553ced449ea3d833dd2f8818fa
+          name: 'Output: Current'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.3.2.0
+          key: ats.output.current
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: A
+          description: 'EATON-ATS2-MIB::ats2OutputCurrent'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: a1b9b68596604abc976db7acb407d019
+          name: 'Output: Voltage'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.2.3.1.0
+          key: ats.output.voltage
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: V
+          description: 'EATON-ATS2-MIB::ats2OutputVoltage'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: 37bc66be6853487ca79e18e251bafb09
+          name: 'Network M3: Communication with ATS'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.6.0
+          key: ats.status.communication
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusCommunicationLost'
+          valuemap:
+            name: 'Eaton ATS Communication'
+          tags:
+            - tag: component
+              value: network
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 98d8060c3f724c0e8f25df29836d091d
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              name: 'Network M3: Communication with ATS lost'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The card reports loss of its link to the transfer switch. Electrical data may be stale.'
+              dependencies:
+                - name: 'SNMP is unavailable on {HOST.NAME}'
+                  expression: 'max(/Eaton ATS - Network M3 by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              tags:
+                - tag: component
+                  value: network
+                - tag: scope
+                  value: availability
+        - uuid: 317c7f1820d546f5b635ed9fe4c5af1e
+          name: 'ATS: Configuration status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.7.0
+          key: ats.status.configuration
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusConfigurationFailure'
+          valuemap:
+            name: 'Eaton ATS Configuration'
+          tags:
+            - tag: component
+              value: configuration
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 825068e362cc427097c40c075efcc174
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.configuration)=2'
+              name: 'ATS: Configuration failure'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'The ATS reports an invalid or failed configuration.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: configuration
+                - tag: scope
+                  value: status
+        - uuid: 7e93ac4a25ba4ab59f7f90d5c6e46336
+          name: 'Output: Internal fault'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.1.0
+          key: ats.status.internal_failure
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusInternalFailure'
+          valuemap:
+            name: 'Eaton ATS Internal fault'
+          tags:
+            - tag: component
+              value: output
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 7f4f2d8156b343b9b9be2e391dfbc370
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.internal_failure)=2'
+              name: 'Output: Internal fault'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The output stage reports an internal failure.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: status
+        - uuid: 02492644c9074d34b784159054e86e7a
+          name: 'Output: Overload'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.3.0
+          key: ats.status.overload
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusOverload'
+          valuemap:
+            name: 'Eaton ATS Overload'
+          tags:
+            - tag: component
+              value: output
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 25b0735e3de34567a0ba070d373e8d26
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.overload)=3'
+              name: 'Output: Critical overload'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The load has reached the critical overload level reported by the ATS.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: status
+            - uuid: 77d4aeb8af564528ac00b543db2b7f91
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.overload)=2'
+              name: 'Output: Overload warning'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The ATS reports an overload warning.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: status
+        - uuid: 2110f1c7b8354f52bfe9e9a9348b00bf
+          name: 'ATS: Overtemperature'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.4.0
+          key: ats.status.overtemperature
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusOverTemperature'
+          valuemap:
+            name: 'Eaton ATS Temperature status'
+          tags:
+            - tag: component
+              value: system
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 17f9226c8e6349aa99f4e16e9a516488
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.overtemperature)=2'
+              name: 'ATS: Overtemperature'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The switch reports excessive temperature. Check rack cooling and load.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: system
+                - tag: scope
+                  value: status
+        - uuid: 047f542a60124e3f860ddec61909925c
+          name: 'Output: Power status'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.2.0
+          key: ats.status.powered
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusOutput'
+          valuemap:
+            name: 'Eaton ATS Output status'
+          tags:
+            - tag: component
+              value: output
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 9ad63b99ba164f949658a50bfd144e4f
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+              name: 'Output: Load is not powered'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: DISASTER
+              description: 'The ATS reports an unpowered output. Check both incoming supplies and output protection.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: availability
+        - uuid: f8106cd9f8354f23b4c9b0d85941c804
+          name: 'Output: Short circuit'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.10.2.3.3.5.0
+          key: ats.status.short_circuit
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'EATON-ATS2-MIB::ats2StatusShortCircuit'
+          valuemap:
+            name: 'Eaton ATS Short circuit'
+          tags:
+            - tag: component
+              value: output
+            - tag: scope
+              value: status
+          triggers:
+            - uuid: 574064c5f95c4af4bd27b683c049bc93
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.short_circuit)=2'
+              name: 'Output: Short circuit detected'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: DISASTER
+              description: 'The ATS reports a short circuit at the output.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: status
+        - uuid: 648b7bf701dd4e29a827a9e0ba898a3e
+          name: 'ICMP ping'
+          type: SIMPLE
+          key: icmpping
+          delay: '60'
+          history: 1w
+          valuemap:
+            name: 'Service state'
+          tags:
+            - tag: application
+              value: status
+          triggers:
+            - uuid: 0b50ab46b0d0435a8e555db35204d7c3
+              expression: 'max(/Eaton ATS - Network M3 by SNMP/icmpping,#3)=0'
+              name: 'ICMP Ping: Unavailable by ICMP ping'
+              priority: HIGH
+              description: 'Last three attempts returned timeout. Please check device connectivity.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: cd611529cd24450d8342c93ff1b6543e
+          name: 'ICMP loss'
+          type: SIMPLE
+          key: icmppingloss
+          delay: '60'
+          history: 1w
+          value_type: FLOAT
+          units: '%'
+          tags:
+            - tag: application
+              value: status
+          triggers:
+            - uuid: d24d3ff2ded24d38a592750f21f53c59
+              expression: 'min(/Eaton ATS - Network M3 by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/Eaton ATS - Network M3 by SNMP/icmppingloss,5m)<100'
+              name: 'ICMP Ping: High ICMP ping loss'
+              opdata: 'Loss: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'ICMP packets loss detected.'
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Eaton ATS - Network M3 by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: 73f61c6665be4c858bca23318a2ea823
+          name: 'ICMP response time'
+          type: SIMPLE
+          key: icmppingsec
+          delay: '60'
+          history: 1w
+          value_type: FLOAT
+          units: s
+          tags:
+            - tag: application
+              value: status
+          triggers:
+            - uuid: 59238461c15c48e2bb469c0ad196a531
+              expression: 'avg(/Eaton ATS - Network M3 by SNMP/icmppingsec,5m)>{$ICMP_RESPONSE_TIME_WARN}'
+              name: 'ICMP Ping: High ICMP ping response time'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Average ICMP response time is too high.'
+              dependencies:
+                - name: 'ICMP Ping: High ICMP ping loss'
+                  expression: 'min(/Eaton ATS - Network M3 by SNMP/icmppingloss,5m)>{$ICMP_LOSS_WARN} and min(/Eaton ATS - Network M3 by SNMP/icmppingloss,5m)<100'
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Eaton ATS - Network M3 by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+                - tag: scope
+                  value: performance
+        - uuid: 8eca801283664e2e8ae143f866864a35
+          name: 'ATS: SNMP notification log'
+          type: SNMP_TRAP
+          key: 'snmptrap["(534[.]10[.]2[.]10[.][0-9]+|ats2Traps[.][0-9]+|ats2Trap[A-Za-z0-9]+|ats2Contact[12](Active|Inactive)Notice|ats2TestTrap)"]'
+          history: 30d
+          value_type: LOG
+          description: 'Optional ATS2 notifications including transfers, communication, input, output and EMP events. Requires the M3 to send traps to a configured Zabbix trap receiver. No duplicate trigger is generated.'
+          tags:
+            - tag: component
+              value: transfer
+            - tag: scope
+              value: notice
+        - uuid: 19e6e240ee90472a8d2d50e5deb70f59
+          name: 'System description'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: sysDescr
+          delay: 1d
+          history: 90d
+          value_type: TEXT
+          inventory_link: NOTES
+          tags:
+            - tag: component
+              value: system
+        - uuid: 0a8dc417824442c0a6dd446c46002b44
+          name: 'System name'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.5.0
+          key: sysName
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          inventory_link: NAME
+          tags:
+            - tag: component
+              value: system
+        - uuid: e8a26382014d428ba2edda3210f967b4
+          name: 'System object ID'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.2.0
+          key: sysObjectID
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          tags:
+            - tag: component
+              value: system
+        - uuid: e13463942e524fc89e6204e9df9d4900
+          name: 'SNMP uptime'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.3.0
+          key: sysUpTime
+          history: 90d
+          units: uptime
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 8be6f77651d943be8f293065fcc8a821
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/sysUpTime)<10m'
+              name: 'SNMP agent has restarted'
+              priority: INFO
+              description: 'SNMP uptime is lower than 10 minutes.'
+              tags:
+                - tag: component
+                  value: system
+                - tag: scope
+                  value: availability
+        - uuid: 2f0ca0802be74381b606fdd1619b6ed8
+          name: 'Network M3: Model'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.14.2.0
+          key: xups.agent.model
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'XUPS-MIB::xupsAgentModel'
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: bde99c70e35940189697309e8c83ce91
+          name: 'Network M3: Part number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.14.4.0
+          key: xups.agent.part_number
+          delay: 1d
+          history: 90d
+          value_type: CHAR
+          description: 'XUPS-MIB::xupsAgentPartNumber'
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: 7ac5e386aeb74ba9b81483ae8deea486
+          name: 'Network M3: Serial number'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.14.5.0
+          key: xups.agent.serial
+          delay: 1h
+          history: 90d
+          value_type: CHAR
+          description: 'XUPS-MIB::xupsAgentSerialNumber'
+          inventory_link: SERIALNO_B
+          tags:
+            - tag: component
+              value: inventory
+        - uuid: 7711c26c292145fc97b56145e9e5fb0b
+          name: 'ATS: Active alarm count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.7.1.0
+          key: xups.alarms.count
+          delay: '{$ATS.POLL}'
+          history: 90d
+          description: 'XUPS-MIB::xupsAlarms. Number of active alarm conditions.'
+          tags:
+            - tag: component
+              value: alarms
+            - tag: scope
+              value: status
+        - uuid: 95e7c5ca14d84214bb65d0ba008cdc09
+          name: 'ATS: Event history count'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.7.18.0
+          key: xups.alarms.event_history_count
+          delay: 5m
+          history: 90d
+          description: 'XUPS-MIB::xupsAlarmNumEvents. Number of entries in the event history queue. The count can decrease when entries are removed.'
+          tags:
+            - tag: component
+              value: alarms
+        - uuid: c1da75c1de204ef3827ae82c1beebccb
+          name: 'ATS: Audible alarm configuration'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.10.9.0
+          key: xups.config.audible_alarm
+          delay: 1h
+          history: 90d
+          description: 'XUPS-MIB::xupsConfigAudibleAlarm. Requested state of the audible alarm.'
+          valuemap:
+            name: 'Eaton ATS Audible alarm'
+          tags:
+            - tag: component
+              value: configuration
+            - tag: scope
+              value: status
+        - uuid: 92c216272f6746d2bb966fd775c598c5
+          name: 'Output: Frequency'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.4.2.0
+          key: xups.output.frequency
+          delay: '{$ATS.POLL}'
+          history: 90d
+          value_type: FLOAT
+          units: Hz
+          description: 'XUPS-MIB::xupsOutputFrequency. Reported in tenths of a hertz.'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.1'
+          tags:
+            - tag: component
+              value: output
+        - uuid: 514f08c08a6841e09cb5a44508066919
+          name: 'Output: Load'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.4.1.534.1.4.1.0
+          key: xups.output.load
+          delay: '{$ATS.POLL}'
+          history: 90d
+          units: '%'
+          description: 'XUPS-MIB::xupsOutputLoad. Percentage of rated capacity reported by the ATS.'
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: cbdd8f41aec54cc3a930cc2b2e913202
+              expression: 'min(/Eaton ATS - Network M3 by SNMP/xups.output.load,5m)>{$ATS.LOAD.MAX}'
+              name: 'Output: Load exceeds {$ATS.LOAD.MAX}%'
+              opdata: 'Load: {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'All available load readings over the last five minutes exceed the configured threshold. Check the load distribution.'
+              dependencies:
+                - name: 'Network M3: Communication with ATS lost'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+                - name: 'Output: Critical overload'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.overload)=3'
+                - name: 'Output: Load is not powered'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+                - name: 'Output: Overload warning'
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.overload)=2'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: capacity
+        - uuid: eeac9dbb4c974c89b2c3018d12068965
+          name: 'SNMP agent availability'
+          type: INTERNAL
+          key: 'zabbix[host,snmp,available]'
+          history: 7d
+          valuemap:
+            name: zabbix.host.available
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          tags:
+            - tag: component
+              value: network
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 23d08fb22fd84de29f498ed5903730c3
+              expression: 'max(/Eaton ATS - Network M3 by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+              name: 'SNMP is unavailable on {HOST.NAME}'
+              priority: AVERAGE
+              description: 'SNMP is not available for polling. Please check device connectivity and SNMP settings.'
+              dependencies:
+                - name: 'ICMP Ping: Unavailable by ICMP ping'
+                  expression: 'max(/Eaton ATS - Network M3 by SNMP/icmpping,#3)=0'
+              tags:
+                - tag: scope
+                  value: availability
+      discovery_rules:
+        - uuid: bbbd76925eab4840bf8e08c71ec13c51
+          name: 'ATS2 legacy EMP contact discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#CONTACT.NAME},1.3.6.1.4.1.534.10.2.5.4.1.4,{#CONTACT.TYPE},1.3.6.1.4.1.534.10.2.5.4.1.2]'
+          key: ats.emp.contact.discovery
+          delay: 1h
+          description: 'Optional fallback for cards exposing EMP data only under EATON-ATS2-MIB.'
+          item_prototypes:
+            - uuid: 2eecfb08af904e2daa76552ca2d99271
+              name: 'EMP contact {#SNMPINDEX} {#CONTACT.NAME}: State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.4.1.3.{#SNMPINDEX}'
+              key: 'ats.emp.contact.state[{#SNMPINDEX}]'
+              history: 90d
+              description: 'EATON-ATS2-MIB::ats2ContactState'
+              valuemap:
+                name: 'Eaton ATS Contact state'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: status
+            - uuid: 85fb65dcf0dc4e9b92e2d45ce2e60948
+              name: 'EMP contact {#SNMPINDEX} {#CONTACT.NAME}: Type'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.4.1.2.{#SNMPINDEX}'
+              key: 'ats.emp.contact.type[{#SNMPINDEX}]'
+              delay: 5m
+              history: 90d
+              description: 'EATON-ATS2-MIB::ats2ContactType'
+              valuemap:
+                name: 'Eaton ATS Contact type'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: status
+          trigger_prototypes:
+            - uuid: ae9f498098bf4cc7a0491c56a656b590
+              expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.emp.contact.state[{#SNMPINDEX}])>=3 and last(/Eaton ATS - Network M3 by SNMP/ats.emp.contact.type[{#SNMPINDEX}])<>4'
+              name: 'EMP contact {#SNMPINDEX} {#CONTACT.NAME}: Contact active'
+              opdata: 'State: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The contact reports a notice and the input is in service.'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: status
+        - uuid: 063ec8189cc64646bf55e0a5af5f7f02
+          name: 'ATS2 legacy EMP environment discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#EMP.TEMP},1.3.6.1.4.1.534.10.2.5.1,{#EMP.HUM},1.3.6.1.4.1.534.10.2.5.2]'
+          key: ats.emp.environment.discovery
+          delay: 1h
+          description: 'Optional fallback for cards exposing EMP data only under EATON-ATS2-MIB.'
+          item_prototypes:
+            - uuid: 094b36ca1ed44e1ca83c889794c68451
+              name: 'EMP: Number of contacts'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.3.{#SNMPINDEX}'
+              key: 'ats.emp.contacts[{#SNMPINDEX}]'
+              delay: 1h
+              history: 90d
+              description: 'EATON-ATS2-MIB::ats2EnvNumContacts'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: e37683f510bc4084bdac3e1299f565b2
+              name: 'EMP: Humidity upper limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.8.{#SNMPINDEX}'
+              key: 'ats.emp.humidity.high[{#SNMPINDEX}]'
+              delay: 1h
+              history: 90d
+              units: '%'
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteHumidityUpperLimit'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: 06d24051bbf04ffa9f8f3bb16cb7215e
+              name: 'EMP: Humidity lower limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.7.{#SNMPINDEX}'
+              key: 'ats.emp.humidity.low[{#SNMPINDEX}]'
+              delay: 1h
+              history: 90d
+              units: '%'
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteHumidityLowerLimit'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: 3f44cf498f374ab58010f28a30941d59
+              name: 'EMP: Humidity'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.2.{#SNMPINDEX}'
+              key: 'ats.emp.humidity[{#SNMPINDEX}]'
+              history: 90d
+              units: '%'
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteHumidity'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: cccd437965fa4b159296252b955e5a6f
+              name: 'EMP: Temperature upper limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.6.{#SNMPINDEX}'
+              key: 'ats.emp.temperature.high[{#SNMPINDEX}]'
+              delay: 1h
+              history: 90d
+              value_type: FLOAT
+              units: °C
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteTempUpperLimit'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: 82bf42146bfc4de1be797cfcc9234a7c
+              name: 'EMP: Temperature lower limit'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.5.{#SNMPINDEX}'
+              key: 'ats.emp.temperature.low[{#SNMPINDEX}]'
+              delay: 1h
+              history: 90d
+              value_type: FLOAT
+              units: °C
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteTempLowerLimit'
+              tags:
+                - tag: component
+                  value: sensor
+            - uuid: 8fb0c522ee3c4275baeb1e1f32e28520
+              name: 'EMP: Temperature'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.10.2.5.1.{#SNMPINDEX}'
+              key: 'ats.emp.temperature[{#SNMPINDEX}]'
+              history: 90d
+              value_type: FLOAT
+              units: °C
+              description: 'EATON-ATS2-MIB::ats2EnvRemoteTemp'
+              tags:
+                - tag: component
+                  value: sensor
+          trigger_prototypes:
+            - uuid: af145fc1a3294809b01721bda1109fb4
+              expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity[{#SNMPINDEX}])<last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity.low[{#SNMPINDEX}]) or last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity[{#SNMPINDEX}])>last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity.high[{#SNMPINDEX}])) and last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity.low[{#SNMPINDEX}])<last(/Eaton ATS - Network M3 by SNMP/ats.emp.humidity.high[{#SNMPINDEX}])'
+              name: 'EMP: Humidity outside configured limits'
+              opdata: 'Reading: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The probe is outside the lower and upper limits configured on the M3.'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: humidity
+            - uuid: e92e0a6285644321a317f01646dbf6c7
+              expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature[{#SNMPINDEX}])<last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature.low[{#SNMPINDEX}]) or last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature[{#SNMPINDEX}])>last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature.high[{#SNMPINDEX}])) and last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature.low[{#SNMPINDEX}])<last(/Eaton ATS - Network M3 by SNMP/ats.emp.temperature.high[{#SNMPINDEX}])'
+              name: 'EMP: Temperature outside configured limits'
+              opdata: 'Reading: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The probe is outside the lower and upper limits configured on the M3.'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: temperature
+        - uuid: 5806399339c24d9b8385e083ec36668d
+          name: 'Sensor MIB digital input discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SENSOR.DI.NAME},1.3.6.1.4.1.534.6.8.1.4.2.1.1]'
+          key: eaton.sensor.digital_input.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 8be9df8c3e1a422fa50c2004de89b73b
+              name: 'Sensor digital input {#SENSOR.DI.NAME}: Alarm'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.4.3.1.1.{#SNMPINDEX}'
+              key: 'eaton.sensor.digital_input.alarm[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Digital Input Alarm'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: status
+              trigger_prototypes:
+                - uuid: 9625832c7bfc473c8b53c6b8f1fb1400
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.digital_input.alarm[{#SNMPINDEX}])=3'
+                  name: 'Sensor digital input {#SENSOR.DI.NAME}: critical alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor digital input {#SENSOR.DI.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.digital_input.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: status
+                - uuid: 751268e6f0b74b22bf6b1ad02b1b856a
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.digital_input.alarm[{#SNMPINDEX}])=2'
+                  name: 'Sensor digital input {#SENSOR.DI.NAME}: warning alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor digital input {#SENSOR.DI.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.digital_input.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: status
+            - uuid: 5f94832a980742a0a98dc365899c0be3
+              name: 'Sensor digital input {#SENSOR.DI.NAME}: Communication status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.4.3.1.5.{#SNMPINDEX}'
+              key: 'eaton.sensor.digital_input.communication[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Communication Status'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: availability
+              trigger_prototypes:
+                - uuid: a0b3960e8d7c4d6482f31c8594502281
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.digital_input.communication[{#SNMPINDEX}])=3'
+                  name: 'Sensor digital input {#SENSOR.DI.NAME}: communication lost'
+                  priority: WARNING
+                  description: 'The device explicitly reports lost communication with the sensor.'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: availability
+            - uuid: bd37178052a84167bc892569771247a4
+              name: 'Sensor digital input {#SENSOR.DI.NAME}: State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.4.3.1.3.{#SNMPINDEX}'
+              key: 'eaton.sensor.digital_input.state[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor State'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: status
+        - uuid: 63e7d3be96b2452ebc189596b355d383
+          name: 'Sensor MIB humidity discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SENSOR.HUM.NAME},1.3.6.1.4.1.534.6.8.1.3.2.1.1]'
+          key: eaton.sensor.humidity.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 0b836fa262bd4c548c1f16b6b617b8c3
+              name: 'Sensor humidity {#SENSOR.HUM.NAME}: Alarm'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.3.3.1.1.{#SNMPINDEX}'
+              key: 'eaton.sensor.humidity.alarm[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Alarm Status'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: humidity
+              trigger_prototypes:
+                - uuid: 256045ffd0704f969f670bed2b4d1a27
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.alarm[{#SNMPINDEX}])=2 or last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.alarm[{#SNMPINDEX}])=4'
+                  name: 'Sensor humidity {#SENSOR.HUM.NAME}: critical alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor humidity {#SENSOR.HUM.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: humidity
+                - uuid: 2d8933d4d68a40b898ad4fc56a51ca99
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.alarm[{#SNMPINDEX}])=1 or last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.alarm[{#SNMPINDEX}])=3'
+                  name: 'Sensor humidity {#SENSOR.HUM.NAME}: warning alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor humidity {#SENSOR.HUM.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: humidity
+            - uuid: 00ec8a38f2f64b4ca62771e99303657e
+              name: 'Sensor humidity {#SENSOR.HUM.NAME}: Communication status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.3.3.1.4.{#SNMPINDEX}'
+              key: 'eaton.sensor.humidity.communication[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Communication Status'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: availability
+              trigger_prototypes:
+                - uuid: 90f7f871c4384fd28e7ed5760916ed28
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.humidity.communication[{#SNMPINDEX}])=3'
+                  name: 'Sensor humidity {#SENSOR.HUM.NAME}: communication lost'
+                  priority: WARNING
+                  description: 'The device explicitly reports lost communication with the sensor.'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: availability
+            - uuid: 2c6aa7cba19746258575d87bdae6cf1e
+              name: 'Sensor humidity {#SENSOR.HUM.NAME}: Value'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.3.3.1.3.{#SNMPINDEX}'
+              key: 'eaton.sensor.humidity.value[{#SNMPINDEX}]'
+              history: 90d
+              value_type: FLOAT
+              units: '%'
+              description: 'EATON-SENSOR-MIB::humidityValue. The raw reading is in tenths of a percent.'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: humidity
+          graph_prototypes:
+            - uuid: c7692e34c80749fc81b595ea8b3ab9cd
+              name: 'Sensor humidity {#SENSOR.HUM.NAME} [{#SNMPINDEX}]'
+              graph_items:
+                - color: 2277BB
+                  item:
+                    host: 'Eaton ATS - Network M3 by SNMP'
+                    key: 'eaton.sensor.humidity.value[{#SNMPINDEX}]'
+        - uuid: ec2b09a551e94e47ba135519ac306f6a
+          name: 'Sensor MIB temperature discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#SENSOR.TEMP.NAME},1.3.6.1.4.1.534.6.8.1.2.2.1.1]'
+          key: eaton.sensor.temperature.discovery
+          delay: 1h
+          item_prototypes:
+            - uuid: 372908c490a24d4da63440052efe5041
+              name: 'Sensor temperature {#SENSOR.TEMP.NAME}: Alarm'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.2.3.1.1.{#SNMPINDEX}'
+              key: 'eaton.sensor.temperature.alarm[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Alarm Status'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: temperature
+              trigger_prototypes:
+                - uuid: bd11c3dc6fac4ea384abb7c1f94bb541
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.alarm[{#SNMPINDEX}])=2 or last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.alarm[{#SNMPINDEX}])=4'
+                  name: 'Sensor temperature {#SENSOR.TEMP.NAME}: critical alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: HIGH
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor temperature {#SENSOR.TEMP.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: temperature
+                - uuid: 7888a0f7b4554d0586974d4098918537
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.alarm[{#SNMPINDEX}])=1 or last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.alarm[{#SNMPINDEX}])=3'
+                  name: 'Sensor temperature {#SENSOR.TEMP.NAME}: warning alarm'
+                  opdata: 'State: {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'Alarm severity reported by the sensor. Check the reading and the limits configured on the card.'
+                  dependencies:
+                    - name: 'Sensor temperature {#SENSOR.TEMP.NAME}: communication lost'
+                      expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.communication[{#SNMPINDEX}])=3'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: temperature
+            - uuid: 4b8910470c77425088c8568403cd5714
+              name: 'Sensor temperature {#SENSOR.TEMP.NAME}: Communication status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.2.3.1.4.{#SNMPINDEX}'
+              key: 'eaton.sensor.temperature.communication[{#SNMPINDEX}]'
+              history: 90d
+              valuemap:
+                name: 'Eaton Sensor Communication Status'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: availability
+              trigger_prototypes:
+                - uuid: fffaac08e42646e89b172a1e3acbfa40
+                  expression: 'last(/Eaton ATS - Network M3 by SNMP/eaton.sensor.temperature.communication[{#SNMPINDEX}])=3'
+                  name: 'Sensor temperature {#SENSOR.TEMP.NAME}: communication lost'
+                  priority: WARNING
+                  description: 'The device explicitly reports lost communication with the sensor.'
+                  tags:
+                    - tag: component
+                      value: sensor
+                    - tag: scope
+                      value: availability
+            - uuid: 19a16a3bc1fe4c269c864c3c32d49da6
+              name: 'Sensor temperature {#SENSOR.TEMP.NAME}: Value'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.4.1.534.6.8.1.2.3.1.3.{#SNMPINDEX}'
+              key: 'eaton.sensor.temperature.value[{#SNMPINDEX}]'
+              history: 90d
+              value_type: FLOAT
+              units: °C
+              description: 'EATON-SENSOR-MIB::temperatureValue. Configure the SNMP temperature unit on the card to tenths of a degree Celsius.'
+              preprocessing:
+                - type: MULTIPLIER
+                  parameters:
+                    - '0.1'
+              tags:
+                - tag: component
+                  value: sensor
+                - tag: scope
+                  value: temperature
+          graph_prototypes:
+            - uuid: 248f5f5b39e449fe881a1842fff76020
+              name: 'Sensor temperature {#SENSOR.TEMP.NAME} [{#SNMPINDEX}]'
+              graph_items:
+                - color: DE7223
+                  item:
+                    host: 'Eaton ATS - Network M3 by SNMP'
+                    key: 'eaton.sensor.temperature.value[{#SNMPINDEX}]'
+      tags:
+        - tag: class
+          value: power
+        - tag: target
+          value: ats
+        - tag: target
+          value: eaton
+        - tag: target
+          value: network-m3
+      macros:
+        - macro: '{$ATS.CURRENT.MAX}'
+          value: '0'
+          description: 'Optional warning threshold in amperes. Zero disables only the custom warning. Set a limit appropriate for the installation.'
+        - macro: '{$ATS.DEPHASING.ENABLED}'
+          value: '1'
+          description: 'Set to 0 if unsynchronised supplies are expected. Phase difference and status are still collected.'
+        - macro: '{$ATS.LOAD.MAX}'
+          value: '80'
+          description: 'Maximum output load in percent. The high load trigger uses the minimum reading over five minutes.'
+        - macro: '{$ATS.NONPREFERRED.ENABLED}'
+          value: '1'
+          description: 'Set to 0 to suppress the warning when the non-preferred source is powering the load.'
+        - macro: '{$ATS.POLL}'
+          value: 1m
+          description: 'Polling interval for measurements, operating mode, input and output states.'
+        - macro: '{$ICMP_LOSS_WARN}'
+          value: '20'
+        - macro: '{$ICMP_RESPONSE_TIME_WARN}'
+          value: '0.15'
+        - macro: '{$SNMP.TIMEOUT}'
+          value: 5m
+      dashboards:
+        - uuid: 02aae8aae1fe4ef1874a033d79c93487
+          name: Overview
+          pages:
+            - name: Overview
+              widgets:
+                - type: item
+                  name: 'ATS name'
+                  width: '24'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: sysName
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'ATS Serial number'
+                  'y': '3'
+                  width: '15'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.ident.serial
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: Sensitivity
+                  'y': '6'
+                  width: '13'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.config.sensitivity
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Configuration
+                  'y': '9'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.configuration
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S1: Relay'
+                  'y': '12'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.used[1]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 90A4AE
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S1: Voltage state'
+                  'y': '15'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.voltage_status[1]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Source 1 hardware'
+                  x: '9'
+                  'y': '9'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.internal_failure[1]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S2: Voltage state'
+                  x: '9'
+                  'y': '15'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.voltage_status[2]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Transfer mode'
+                  x: '13'
+                  'y': '6'
+                  width: '13'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.config.transfer_mode
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Network card serial number'
+                  x: '15'
+                  'y': '3'
+                  width: '15'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: xups.agent.serial
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Source 2 hardware'
+                  x: '18'
+                  'y': '9'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.internal_failure[2]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S2: Relay'
+                  x: '18'
+                  'y': '12'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.used[2]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 90A4AE
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S1: Frequency state'
+                  x: '18'
+                  'y': '15'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.frequency_status[1]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Model
+                  x: '24'
+                  width: '23'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.ident.model
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Audible alarm'
+                  x: '26'
+                  'y': '6'
+                  width: '17'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: xups.config.audible_alarm
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Output hardware'
+                  x: '27'
+                  'y': '9'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.internal_failure
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S2: Frequency state'
+                  x: '27'
+                  'y': '15'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.frequency_status[2]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'ATS firmware'
+                  x: '30'
+                  'y': '3'
+                  width: '13'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.ident.firmware
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: Output
+                  x: '36'
+                  'y': '9'
+                  width: '10'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.powered
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'S1: Power quality'
+                  x: '36'
+                  'y': '12'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.quality[1]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Synchronization
+                  x: '36'
+                  'y': '15'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.input.sync
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Network card firmware'
+                  x: '43'
+                  'y': '3'
+                  width: '11'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.ident.agent_version
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Short circuit'
+                  x: '43'
+                  'y': '6'
+                  width: '10'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.short_circuit
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Operating mode & Active source'
+                  x: '46'
+                  'y': '9'
+                  width: '13'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.operation_mode
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 90A4AE
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 90A4AE
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: 2979D1
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.4.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.4.threshold
+                      value: '5'
+                    - type: STRING
+                      name: thresholds.5.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.5.threshold
+                      value: '6'
+                    - type: STRING
+                      name: thresholds.6.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.6.threshold
+                      value: '7'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Availability (Ping)'
+                  x: '47'
+                  width: '11'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: icmpping
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: show.1
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Thermal status'
+                  x: '53'
+                  'y': '6'
+                  width: '10'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.overtemperature
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: E54B4B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Uptime
+                  x: '54'
+                  'y': '3'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: sysUpTime
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'S2: Power quality'
+                  x: '54'
+                  'y': '12'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'ats.input.quality[2]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: STRING
+                      name: thresholds.3.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.3.threshold
+                      value: '4'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: Overload
+                  x: '54'
+                  'y': '15'
+                  width: '18'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.status.overload
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '3'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Availability (SNMP)'
+                  x: '58'
+                  width: '14'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: 'zabbix[host,snmp,available]'
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: show.1
+                      value: '4'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 32CD32
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: 78909C
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '30'
+                - type: item
+                  name: 'Preferred source'
+                  x: '59'
+                  'y': '9'
+                  width: '13'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: ats.config.preferred
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: INTEGER
+                      name: units_bold
+                      value: '0'
+                    - type: INTEGER
+                      name: units_show
+                      value: '0'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+                - type: item
+                  name: 'Active alarms'
+                  x: '63'
+                  'y': '6'
+                  width: '9'
+                  height: '3'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'Eaton ATS - Network M3 by SNMP'
+                        key: xups.alarms.count
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: 26A269
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: F44336
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: INTEGER
+                      name: value_size
+                      value: '25'
+            - name: Metrics
+              widgets:
+                - type: svggraph
+                  name: 'Output load'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: 008C95
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output: Load'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: EOXZB
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: Voltages
+                  'y': '6'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: 2979D1
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Source 1: Voltage'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: ds.1.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'Source 2: Voltage'
+                    - type: INTEGER
+                      name: ds.1.width
+                      value: '2'
+                    - type: INTEGER
+                      name: ds.2.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.2.color
+                      value: 26A269
+                    - type: STRING
+                      name: ds.2.items.0
+                      value: 'Output: Voltage'
+                    - type: INTEGER
+                      name: ds.2.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '3'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: VOLTS
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Input and output frequencies'
+                  'y': '12'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: 2979D1
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Source 1: Frequency'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: ds.1.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.1.color
+                      value: F59E0B
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'Source 2: Frequency'
+                    - type: INTEGER
+                      name: ds.1.width
+                      value: '2'
+                    - type: INTEGER
+                      name: ds.2.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.2.color
+                      value: 26A269
+                    - type: STRING
+                      name: ds.2.items.0
+                      value: 'Output: Frequency'
+                    - type: INTEGER
+                      name: ds.2.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '3'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: DCPCS
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Apparent power'
+                  x: '36'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: B71C1C
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output: Apparent power'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: FSXFB
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Phase difference'
+                  x: '36'
+                  'y': '6'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: 8558C8
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Sources: Phase difference'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: PHASE
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+                - type: svggraph
+                  name: 'Output current'
+                  x: '36'
+                  'y': '12'
+                  width: '36'
+                  height: '6'
+                  fields:
+                    - type: INTEGER
+                      name: ds.0.approximation
+                      value: '7'
+                    - type: STRING
+                      name: ds.0.color
+                      value: 008C95
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Output: Current'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: STRING
+                      name: reference
+                      value: AMPSA
+                    - type: INTEGER
+                      name: righty
+                      value: '0'
+      valuemaps:
+        - uuid: 993c02aec10f4280b15a2103383a72e9
+          name: 'Eaton ATS Audible alarm'
+          mappings:
+            - value: '1'
+              newvalue: Enabled
+            - value: '2'
+              newvalue: 'Disabled on battery'
+            - value: '3'
+              newvalue: 'Always disabled'
+        - uuid: c3246a587e3a4427ba66a2c772c788dd
+          name: 'Eaton ATS Communication'
+          mappings:
+            - value: '1'
+              newvalue: OK
+            - value: '2'
+              newvalue: Lost
+        - uuid: a309fe001a2b4cb8b0be8af028690c14
+          name: 'Eaton ATS Configuration'
+          mappings:
+            - value: '1'
+              newvalue: OK
+            - value: '2'
+              newvalue: 'Configuration fault'
+        - uuid: b0e1ad446ee84081aa7968e5ec0a3e69
+          name: 'Eaton ATS Contact state'
+          mappings:
+            - value: '1'
+              newvalue: Open
+            - value: '2'
+              newvalue: Closed
+            - value: '3'
+              newvalue: 'Open with notice'
+            - value: '4'
+              newvalue: 'Closed with notice'
+        - uuid: 53249bdc4d664107b69b17f81523cef9
+          name: 'Eaton ATS Contact type'
+          mappings:
+            - value: '1'
+              newvalue: 'Normally open'
+            - value: '2'
+              newvalue: 'Normally closed'
+            - value: '3'
+              newvalue: 'Any change'
+            - value: '4'
+              newvalue: Unused
+        - uuid: a6160c536d09473299f94b94cd1172ce
+          name: 'Eaton ATS Frequency status'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: 'Out of range'
+        - uuid: 0277d28895294fc2bb76fa522ac861e7
+          name: 'Eaton ATS Internal fault'
+          mappings:
+            - value: '1'
+              newvalue: OK
+            - value: '2'
+              newvalue: 'Internal fault'
+        - uuid: 81bac3b869e14b938ea63ea6e429f64e
+          name: 'Eaton ATS Operation mode'
+          mappings:
+            - value: '1'
+              newvalue: Initializing
+            - value: '2'
+              newvalue: Diagnostics
+            - value: '3'
+              newvalue: 'Off'
+            - value: '4'
+              newvalue: 'Source 1'
+            - value: '5'
+              newvalue: 'Source 2'
+            - value: '6'
+              newvalue: 'Safe mode'
+            - value: '7'
+              newvalue: Fault
+        - uuid: 6dc885a2843e4fa3a135cc33582fea45
+          name: 'Eaton ATS Output status'
+          mappings:
+            - value: '1'
+              newvalue: Unpowered
+            - value: '2'
+              newvalue: Powered
+        - uuid: 6fab98e589bd4b5e8c34a7545d023c47
+          name: 'Eaton ATS Overload'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: Warning
+            - value: '3'
+              newvalue: Critical
+        - uuid: c71a5ae400124841910e1794e8011ab1
+          name: 'Eaton ATS Phase status'
+          mappings:
+            - value: '1'
+              newvalue: Synchronized
+            - value: '2'
+              newvalue: 'Out of range'
+        - uuid: e6154ff09a72475db794b3315ac55f43
+          name: 'Eaton ATS Preferred source'
+          mappings:
+            - value: '1'
+              newvalue: 'Source 1'
+            - value: '2'
+              newvalue: 'Source 2'
+        - uuid: 8c29d5e3ce204504977bb6c8ec598f9a
+          name: 'Eaton ATS Relay status'
+          mappings:
+            - value: '1'
+              newvalue: Standby
+            - value: '2'
+              newvalue: 'Powering load'
+        - uuid: e6df85a2694f4ad7b7584fc9f94e1f11
+          name: 'Eaton ATS Sensitivity'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: High
+            - value: '3'
+              newvalue: Low
+            - value: '4'
+              newvalue: 'Line-interactive UPS'
+        - uuid: c770a89ea9934f7482b225dd42a19d27
+          name: 'Eaton ATS Short circuit'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: 'Short circuit'
+        - uuid: 966e45159d0949fea0d57caeeee63983
+          name: 'Eaton ATS Source quality'
+          mappings:
+            - value: '1'
+              newvalue: 'V or Hz out of range'
+            - value: '2'
+              newvalue: Normal
+            - value: '3'
+              newvalue: 'Derated voltage'
+            - value: '4'
+              newvalue: 'Waveform fault'
+        - uuid: 50ac749cd61c416592d8dc405f13436c
+          name: 'Eaton ATS Temperature status'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: Overtemperature
+        - uuid: 2618f9ed522944d7aee09b85393b659e
+          name: 'Eaton ATS Transfer mode'
+          mappings:
+            - value: '1'
+              newvalue: Standard
+            - value: '2'
+              newvalue: Gap
+        - uuid: 53e3abf74226480c8e7dda06c7dddba9
+          name: 'Eaton ATS Voltage status'
+          mappings:
+            - value: '1'
+              newvalue: Normal
+            - value: '2'
+              newvalue: Derated
+            - value: '3'
+              newvalue: 'Out of range'
+            - value: '4'
+              newvalue: Missing
+        - uuid: e48741933f4b47ea8972e00f3c76c734
+          name: 'Eaton Sensor Alarm Status'
+          mappings:
+            - value: '0'
+              newvalue: Good
+            - value: '1'
+              newvalue: 'Low warning'
+            - value: '2'
+              newvalue: 'Low critical'
+            - value: '3'
+              newvalue: 'High warning'
+            - value: '4'
+              newvalue: 'High critical'
+        - uuid: 8281c4a64e394ddd89e6b3f65fe1de17
+          name: 'Eaton Sensor Communication Status'
+          mappings:
+            - value: '0'
+              newvalue: Unknown
+            - value: '2'
+              newvalue: 'Communication OK'
+            - value: '3'
+              newvalue: 'Communication lost'
+        - uuid: 68fcabc3eafa4e75a34bcd614bc641d5
+          name: 'Eaton Sensor Digital Input Alarm'
+          mappings:
+            - value: '0'
+              newvalue: Good
+            - value: '1'
+              newvalue: Information
+            - value: '2'
+              newvalue: Warning
+            - value: '3'
+              newvalue: Critical
+        - uuid: d85213d9bf3e47bd819d7b87a0dead24
+          name: 'Eaton Sensor State'
+          mappings:
+            - value: '0'
+              newvalue: Inactive
+            - value: '1'
+              newvalue: Active
+        - uuid: 68ab70d30641463e823ba490980bacee
+          name: 'Service state'
+          mappings:
+            - value: '0'
+              newvalue: Down
+            - value: '1'
+              newvalue: Up
+        - uuid: 82337a47709b4bafab6e371db4148c24
+          name: zabbix.host.available
+          mappings:
+            - value: '0'
+              newvalue: 'Not available'
+            - value: '1'
+              newvalue: Available
+            - value: '2'
+              newvalue: Unknown
+  triggers:
+    - uuid: 6bec654a788342bfb3d9c324e7630179
+      expression: '((count(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,#3,"eq",4)=3 and last(/Eaton ATS - Network M3 by SNMP/ats.config.preferred)=2) or (count(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,#3,"eq",5)=3 and last(/Eaton ATS - Network M3 by SNMP/ats.config.preferred)=1)) and last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=2 and {$ATS.NONPREFERRED.ENABLED}=1'
+      name: 'ATS: Non-preferred source is powering the load'
+      opdata: 'Active: {ITEM.LASTVALUE1}, preferred: {ITEM.LASTVALUE2}'
+      priority: WARNING
+      description: 'Three consecutive polls show the other source feeding the load. Check the preferred input and transfer settings. Input fault alarms take precedence.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Output: Load is not powered'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+        - name: 'Source 1: Degraded voltage or abnormal waveform'
+          expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=4 or last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])=2) and last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])<3 and last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=1 and last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])<>1'
+        - name: 'Source 1: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[1])=2'
+        - name: 'Source 1: Supply missing or out of range'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=1'
+        - name: 'Source 2: Degraded voltage or abnormal waveform'
+          expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=4 or last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])=2) and last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])<3 and last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=1 and last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])<>1'
+        - name: 'Source 2: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[2])=2'
+        - name: 'Source 2: Supply missing or out of range'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=1'
+      tags:
+        - tag: component
+          value: transfer
+        - tag: scope
+          value: availability
+    - uuid: 93dfe571236544f39dda16441b8546c9
+      expression: 'nodata(/Eaton ATS - Network M3 by SNMP/ats.operation_mode,{$SNMP.TIMEOUT})=1 and last(/Eaton ATS - Network M3 by SNMP/zabbix[host,snmp,available])=1'
+      name: 'ATS: No operating mode received over SNMP'
+      priority: AVERAGE
+      description: 'The SNMP interface is available but the ATS operating mode is missing. Check the SNMP view and the ATS2 branch.'
+      dependencies:
+        - name: 'ICMP Ping: Unavailable by ICMP ping'
+          expression: 'max(/Eaton ATS - Network M3 by SNMP/icmpping,#3)=0'
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'SNMP is unavailable on {HOST.NAME}'
+          expression: 'max(/Eaton ATS - Network M3 by SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0'
+      tags:
+        - tag: component
+          value: network
+        - tag: scope
+          value: availability
+    - uuid: 124c129098f544a1944d209791e1c828
+      expression: 'min(/Eaton ATS - Network M3 by SNMP/ats.output.current,5m)>{$ATS.CURRENT.MAX} and {$ATS.CURRENT.MAX}>0 and last(/Eaton ATS - Network M3 by SNMP/ats.status.overload)=1'
+      name: 'Output: Current exceeds {$ATS.CURRENT.MAX} A'
+      opdata: 'Current: {ITEM.LASTVALUE1}'
+      priority: WARNING
+      description: 'Current is above the optional site limit. Device overload alarms take precedence.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Output: Load is not powered'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.powered)=1'
+      tags:
+        - tag: component
+          value: output
+        - tag: scope
+          value: capacity
+    - uuid: b60ba674c6154105b3d1d1db84c0bb66
+      expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=4 or last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])=2) and last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])<3 and last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=1 and last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])<>1'
+      name: 'Source 1: Degraded voltage or abnormal waveform'
+      opdata: 'Quality: {ITEM.LASTVALUE1}'
+      priority: WARNING
+      description: 'The voltage is in the derated range or the ATS reports an abnormal waveform.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Source 1: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[1])=2'
+        - name: 'Source 1: Supply missing or out of range'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=1'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: performance
+        - tag: source
+          value: '1'
+    - uuid: 180ca455d0ed4651b3fbe63896c95a42
+      expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[1])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[1])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[1])=1'
+      name: 'Source 1: Supply missing or out of range'
+      opdata: 'Voltage: {ITEM.LASTVALUE1}, frequency: {ITEM.LASTVALUE2}, quality: {ITEM.LASTVALUE3}'
+      priority: HIGH
+      description: 'This input is missing or the voltage or frequency is outside the acceptable range. Check the upstream feed.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Source 1: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[1])=2'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: availability
+        - tag: source
+          value: '1'
+    - uuid: 18ac572cf39f4cf0a59fed5236c74d9e
+      expression: '(last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=4 or last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])=2) and last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])<3 and last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=1 and last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])<>1'
+      name: 'Source 2: Degraded voltage or abnormal waveform'
+      opdata: 'Quality: {ITEM.LASTVALUE1}'
+      priority: WARNING
+      description: 'The voltage is in the derated range or the ATS reports an abnormal waveform.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Source 2: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[2])=2'
+        - name: 'Source 2: Supply missing or out of range'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=1'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: performance
+        - tag: source
+          value: '2'
+    - uuid: 4272195a6a6b454bab93362a383f672c
+      expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.voltage_status[2])>=3 or last(/Eaton ATS - Network M3 by SNMP/ats.input.frequency_status[2])=2 or last(/Eaton ATS - Network M3 by SNMP/ats.input.quality[2])=1'
+      name: 'Source 2: Supply missing or out of range'
+      opdata: 'Voltage: {ITEM.LASTVALUE1}, frequency: {ITEM.LASTVALUE2}, quality: {ITEM.LASTVALUE3}'
+      priority: HIGH
+      description: 'This input is missing or the voltage or frequency is outside the acceptable range. Check the upstream feed.'
+      dependencies:
+        - name: 'Network M3: Communication with ATS lost'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.status.communication)=2'
+        - name: 'Source 2: Internal fault'
+          expression: 'last(/Eaton ATS - Network M3 by SNMP/ats.input.internal_failure[2])=2'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: availability
+        - tag: source
+          value: '2'
+  graphs:
+    - uuid: 4852251963dd4121be4fb2181f197c96
+      name: 'ATS: Input and output voltages'
+      graph_items:
+        - color: 2979D1
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.voltage[1]'
+        - sortorder: '1'
+          color: F59E0B
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.voltage[2]'
+        - sortorder: '2'
+          color: 26A269
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: ats.output.voltage
+    - uuid: 485abcd829c64898a98986dc423ffa37
+      name: 'ATS: Input frequencies'
+      graph_items:
+        - color: 2979D1
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.frequency[1]'
+        - sortorder: '1'
+          color: F59E0B
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.frequency[2]'
+    - uuid: b354da7e62ec45deac67b8c260c394ba
+      name: 'ATS: Input relay states'
+      graph_items:
+        - color: 2979D1
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.used[1]'
+        - sortorder: '1'
+          color: F59E0B
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: 'ats.input.used[2]'
+    - uuid: f7644e48ecb04b7f9add2d581c0c5979
+      name: 'ATS: Operating mode'
+      graph_items:
+        - color: 2979D1
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: ats.operation_mode
+    - uuid: 18bdecd25e09451ba45e2b0fc6c8e552
+      name: 'ATS: Output current'
+      graph_items:
+        - color: 008C95
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: ats.output.current
+    - uuid: 36822914a82e4e2c870c73cdfc96705e
+      name: 'ATS: Output load'
+      graph_items:
+        - color: 008C95
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: xups.output.load
+    - uuid: 41008f44a80c4905afd38c56af31f6ec
+      name: 'ATS: Phase difference'
+      graph_items:
+        - color: 8558C8
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: ats.input.dephasing
+    - uuid: 84dd1be4c9d0411f8021f7dfba785780
+      name: 'ICMP response time'
+      graph_items:
+        - color: 199C0D
+          item:
+            host: 'Eaton ATS - Network M3 by SNMP'
+            key: icmppingsec
