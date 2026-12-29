@@ -14,7 +14,7 @@ The goal of this project is to make practical, tested and reusable Zabbix templa
   - [Servers and management controllers](#servers-and-management-controllers)
   - [Virtualization and Hypervisors](#virtualization-and-hypervisors)
   - [Storage systems](#storage-systems)
-  - [UPS devices](#ups-devices)
+  - [Power equipment](#power-equipment)
   - [NVR devices](#nvr-devices)
   - [Telephony](#telephony)
 - [Zabbix compatibility](#zabbix-compatibility)
@@ -89,12 +89,13 @@ Zabbix templates for storage arrays and NAS systems.
 | [QNAP QTS](Zabbix%20Templates/QNAP%20QTS%20by%20SNMP) | SNMP |
 | [Synology DiskStation](Zabbix%20Templates/Synology%20DiskStation%20by%20SNMP) | SNMP |
 
-### UPS devices
+### Power equipment
 
-Zabbix templates for uninterruptible power supplies.
+Zabbix templates for monitoring power protection, distribution and transfer equipment.
 
 | Template | Monitoring method |
 | --- | --- |
+| [Eaton ATS](Zabbix%20Templates/Eaton%20ATS%20by%20SNMP) | SNMP |
 | [Eaton UPS](Zabbix%20Templates/Eaton%20UPS%20by%20SNMP) | SNMP |
 | [SOCOMEC UPS NetVision](Zabbix%20Templates/SOCOMEC%20UPS%20NetVision%20by%20SNMP) | SNMP |
 
