@@ -97,6 +97,7 @@ Zabbix templates for monitoring power protection, distribution and transfer equi
 | --- | --- |
 | [Eaton ATS](Zabbix%20Templates/Eaton%20ATS%20by%20SNMP) | SNMP |
 | [Eaton UPS](Zabbix%20Templates/Eaton%20UPS%20by%20SNMP) | SNMP |
+| [INFOSEC UPS](Zabbix%20Templates/INFOSEC%20UPS%20SYSTEM%20by%20SNMP) | SNMP |
 | [SOCOMEC UPS NetVision](Zabbix%20Templates/SOCOMEC%20UPS%20NetVision%20by%20SNMP) | SNMP |
 
 ### NVR devices
